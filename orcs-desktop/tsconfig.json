@@ -14,6 +14,17 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
+    /* Path aliases for inner packages */
+    "baseUrl": ".",
+    "paths": {
+      "@ambient-ui": ["./src/_packages/ambient-ui/index.ts"],
+      "@ambient-ui/*": ["./src/_packages/ambient-ui/*"],
+      "@unified-entities": ["./src/_packages/unified-entities/index.ts"],
+      "@unified-entities/*": ["./src/_packages/unified-entities/*"],
+      "@butler-client": ["./src/_packages/butler-client/index.ts"],
+      "@butler-client/*": ["./src/_packages/butler-client/*"]
+    },
+
     /* Linting */
     "strict": true,
     "noUnusedLocals": true,

@@ -1,0 +1,28 @@
+[package]
+name = "orcs-butler"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description.workspace = true
+documentation.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+# Internal dependencies
+orcs-core = { path = "../orcs-core" }
+orcs-symbiotic = { path = "../orcs-symbiotic" }
+orcs-interaction = { path = "../orcs-interaction" }
+
+# External dependencies
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+llm-toolkit = { workspace = true }

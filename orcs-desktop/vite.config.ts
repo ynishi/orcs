@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import path from "path";
 
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
@@ -7,6 +8,15 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   plugins: [react()],
+
+  // Path aliases for inner packages
+  resolve: {
+    alias: {
+      "@ambient-ui": path.resolve(__dirname, "./src/_packages/ambient-ui"),
+      "@unified-entities": path.resolve(__dirname, "./src/_packages/unified-entities"),
+      "@butler-client": path.resolve(__dirname, "./src/_packages/butler-client"),
+    },
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

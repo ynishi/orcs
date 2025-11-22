@@ -1,3 +1,5 @@
+import { ColorCategory } from '@ambient-ui';
+
 /**
  * メッセージタイプの定義
  */
@@ -60,6 +62,7 @@ export interface Message {
   backend?: string; // Optional backend type (e.g., "claude_api", "gemini_cli")
   modelName?: string | null; // Optional model name (e.g., "claude-sonnet-4-5-20250929")
   attachments?: AttachedFile[]; // 添付ファイル情報
+  colorCategory?: ColorCategory; // Index Seals color category for visual indication
 }
 
 /**

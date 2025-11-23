@@ -4,8 +4,6 @@ import { IconDeviceFloppy, IconRocket, IconCommand, IconUser } from '@tabler/ico
 import { invoke } from '@tauri-apps/api/core';
 import { Message, getMessageStyle } from '../../types/message';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
-import { IndexSeals } from '@ambient-ui';
-import { autoCategorizeMessage } from '../../utils/messageCategories';
 
 interface MessageItemProps {
   message: Message;
@@ -107,8 +105,22 @@ export function MessageItem({ message, onSaveToWorkspace, onExecuteAsTask, onCre
   const [isHovered, setIsHovered] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Determine color category for Index Seals
-  const colorCategory = message.colorCategory || autoCategorizeMessage(message.text, message.type);
+  // Task status indicator color
+  const getTaskStatusColor = () => {
+    if (!message.metadata?.status) return null;
+    switch (message.metadata.status) {
+      case 'running':
+        return '#fab005'; // Yellow - WIP
+      case 'completed':
+        return '#51cf66'; // Green - Completed
+      case 'failed':
+        return '#fa5252'; // Red - Error
+      default:
+        return null;
+    }
+  };
+
+  const taskStatusColor = getTaskStatusColor();
 
   // Apply base color with opacity for subtle background tinting
   const backgroundColor = message.baseColor && message.type === 'ai'
@@ -153,7 +165,6 @@ export function MessageItem({ message, onSaveToWorkspace, onExecuteAsTask, onCre
             position: 'relative',
           }}
         >
-          <IndexSeals category={colorCategory} />
           <Group gap="xs" wrap="nowrap">
             <Badge
               color={style.iconColor || style.textColor}
@@ -314,9 +325,9 @@ export function MessageItem({ message, onSaveToWorkspace, onExecuteAsTask, onCre
             backgroundColor,
             flex: 1,
             position: 'relative',
+            borderLeft: taskStatusColor ? `3px solid ${taskStatusColor}` : undefined,
           }}
         >
-          <IndexSeals category={colorCategory} />
           <Group justify="space-between" mb={4}>
             <Group gap={4}>
               {message.icon && (

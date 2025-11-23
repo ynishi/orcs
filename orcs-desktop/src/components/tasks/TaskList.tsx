@@ -87,56 +87,22 @@ export function TaskList({ tasks, taskProgress, sessions, workspaces, currentWor
     }
   };
 
-  const handleDownloadStrategy = (task: Task) => {
-    if (!task.strategy) return;
-
-    try {
-      const blob = new Blob([task.strategy], { type: 'application/json' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `task-${task.id}-strategy.json`;
-      link.click();
-      window.URL.revokeObjectURL(url);
-
-      notifications.show({
-        title: 'Downloaded!',
-        message: 'Strategy downloaded successfully',
-        color: 'green',
-        autoClose: 2000,
-      });
-    } catch (error) {
-      console.error('Failed to download strategy:', error);
-      notifications.show({
-        title: 'Failed to Download',
-        message: String(error),
-        color: 'red',
-      });
-    }
-  };
-
-  const handleDownloadJournalLog = (task: Task) => {
+  const handleCopyJournalLog = async (task: Task) => {
     if (!task.journal_log) return;
 
     try {
-      const blob = new Blob([task.journal_log], { type: 'text/plain' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `task-${task.id}-journal.log`;
-      link.click();
-      window.URL.revokeObjectURL(url);
+      await navigator.clipboard.writeText(task.journal_log);
 
       notifications.show({
-        title: 'Downloaded!',
-        message: 'Journal log downloaded successfully',
+        title: 'Copied!',
+        message: 'Journal log copied to clipboard',
         color: 'green',
         autoClose: 2000,
       });
     } catch (error) {
-      console.error('Failed to download journal log:', error);
+      console.error('Failed to copy journal log:', error);
       notifications.show({
-        title: 'Failed to Download',
+        title: 'Failed to Copy',
         message: String(error),
         color: 'red',
       });
@@ -178,9 +144,9 @@ export function TaskList({ tasks, taskProgress, sessions, workspaces, currentWor
             </Tooltip>
           )}
 
-          {/* コピーボタン */}
+          {/* Resultコピーボタン */}
           {(task.status === 'Completed' || task.status === 'Failed') && (
-            <Tooltip label="Copy output" withArrow>
+            <Tooltip label="Copy Result" withArrow>
               <ActionIcon
                 size="sm"
                 variant="subtle"
@@ -195,33 +161,16 @@ export function TaskList({ tasks, taskProgress, sessions, workspaces, currentWor
             </Tooltip>
           )}
 
-          {/* Strategyダウンロードボタン */}
-          {task.strategy && (
-            <Tooltip label="Download Strategy" withArrow>
-              <ActionIcon
-                size="sm"
-                variant="subtle"
-                color="violet"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDownloadStrategy(task);
-                }}
-              >
-                📊
-              </ActionIcon>
-            </Tooltip>
-          )}
-
-          {/* JournalLogダウンロードボタン */}
+          {/* JournalLogコピーボタン */}
           {task.journal_log && (
-            <Tooltip label="Download Journal Log" withArrow>
+            <Tooltip label="Copy Journal Log" withArrow>
               <ActionIcon
                 size="sm"
                 variant="subtle"
                 color="grape"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleDownloadJournalLog(task);
+                  handleCopyJournalLog(task);
                 }}
               >
                 📜

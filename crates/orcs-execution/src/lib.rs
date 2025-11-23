@@ -333,15 +333,21 @@ impl TaskExecutor {
                 result.context.keys().len()
             );
 
-            // Extract result from context if available
-            let result_text = if let Some(execute_result) = result.context.get("execute") {
-                tracing::debug!("Execution result: {:?}", execute_result);
-                format!("{}\n\nResult: {}", summary, execute_result)
-            } else {
-                summary.clone()
-            };
+            // Extract final result from context (prioritize final output keys)
+            let final_result = result.context.get("final_guide")
+                .or_else(|| result.context.get("execute"))
+                .or_else(|| result.context.get("full_guide_draft"))
+                .or_else(|| result.context.get("result"))
+                .map(|s| {
+                    tracing::debug!("Found final output in context");
+                    format!("{}\n\n---\n\n{}", summary, s)
+                })
+                .unwrap_or_else(|| {
+                    tracing::debug!("No final output found in context, using summary only");
+                    summary.clone()
+                });
 
-            task.result = Some(summary);
+            task.result = Some(final_result.clone());
 
             // Save execution details with context outputs
             task.execution_details = Some(orcs_core::task::ExecutionDetails {
@@ -377,7 +383,7 @@ impl TaskExecutor {
                 }
             }
 
-            Ok(result_text)
+            Ok(final_result)
         } else {
             let error_msg = result.error.unwrap_or_else(|| "Unknown error".to_string());
             task.status = TaskStatus::Failed;

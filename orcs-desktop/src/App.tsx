@@ -127,7 +127,13 @@ function App() {
   const workspaceSwitchingRef = useRef(false);
 
   // メッセージを追加するヘルパー関数（early definition for useRef/useSlashCommands）
-  const addMessage = useCallback((type: MessageType, author: string, text: string, attachments?: import('./types/message').AttachedFile[]) => {
+  const addMessage = useCallback((
+    type: MessageType,
+    author: string,
+    text: string,
+    attachments?: import('./types/message').AttachedFile[],
+    metadata?: import('./types/message').MessageMetadata
+  ) => {
     // アクティブなタブにメッセージを追加
     if (!activeTabId) return;
 
@@ -143,6 +149,7 @@ function App() {
       icon: persona?.icon,
       baseColor: persona?.base_color,
       attachments,
+      metadata,
     };
 
     addMessageToTab(activeTabId, newMessage);
@@ -1526,14 +1533,18 @@ function App() {
   // Task実行ハンドラー
   const handleExecuteAsTask = async (message: Message) => {
     try {
-      addMessage('system', 'SYSTEM', `🚀 Executing task: "${message.text.slice(0, 50)}..."`);
+      addMessage('system', 'SYSTEM', `🚀 Executing task: "${message.text.slice(0, 50)}..."`, undefined, {
+        status: 'running',
+      });
 
       // TODO: Backend command implementation
       const result = await invoke<string>('execute_message_as_task', {
         messageContent: message.text,
       });
 
-      addMessage('system', 'SYSTEM', `✅ Task completed: ${result}`);
+      addMessage('system', 'SYSTEM', `✅ Task completed: ${result}`, undefined, {
+        status: 'completed',
+      });
 
       notifications.show({
         title: 'Task Executed',
@@ -1543,7 +1554,9 @@ function App() {
       });
     } catch (err) {
       console.error('Failed to execute task:', err);
-      addMessage('error', '', `❌ Task execution failed: ${String(err)}`);
+      addMessage('error', '', `❌ Task execution failed: ${String(err)}`, undefined, {
+        status: 'failed',
+      });
 
       notifications.show({
         title: 'Task Execution Failed',

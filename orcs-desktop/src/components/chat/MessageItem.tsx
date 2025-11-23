@@ -159,7 +159,11 @@ export function MessageItem({ message, onSaveToWorkspace, onExecuteAsTask, onCre
           radius="md"
           style={{
             backgroundColor,
-            borderLeft: style.borderColor ? `4px solid ${style.borderColor}` : undefined,
+            borderLeft: taskStatusColor
+              ? `4px solid ${taskStatusColor}`
+              : style.borderColor
+              ? `4px solid ${style.borderColor}`
+              : undefined,
             maxWidth: '80%',
             display: 'inline-block',
             position: 'relative',

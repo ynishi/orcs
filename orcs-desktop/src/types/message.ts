@@ -133,6 +133,8 @@ export const getMessageStyle = (type: MessageType): MessageStyle => {
       return {
         backgroundColor: '#e9ecef',
         textColor: '#495057',
+        borderColor: '#868e96',
+        iconColor: '#868e96',
         align: 'left',
         showAvatar: false,
         showBadge: true,

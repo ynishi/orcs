@@ -23,11 +23,13 @@
 mod app_state;
 mod config_root;
 mod dialogue_preset;
+mod launcher_config;
 mod persona;
 mod quick_action;
 mod secret;
 mod session;
 mod slash_command;
+mod start_session_setting;
 mod task;
 mod uploaded_file;
 mod user_profile;
@@ -43,6 +45,11 @@ pub use config_root::{
 
 // Re-export dialogue_preset DTOs and migrator
 pub use dialogue_preset::{DialoguePresetV1_0_0, create_dialogue_preset_migrator};
+
+// Re-export launcher_config DTOs and migrator
+pub use launcher_config::{
+    FileHandlingV1_0_0, LauncherConfigV1_0_0, LauncherSlotV1_0_0, create_launcher_config_migrator,
+};
 
 // Re-export persona DTOs and migrator
 pub use persona::{
@@ -63,6 +70,12 @@ pub use session::{SessionV1_0_0, SessionV1_1_0, SessionV2_0_0, create_session_mi
 
 // Re-export slash_command DTOs and migrator
 pub use slash_command::{SlashCommandV1, SlashCommandV1_1, create_slash_command_migrator};
+
+// Re-export start_session_setting DTOs and migrator
+pub use start_session_setting::{
+    AutoChatConfigV1_0_0, StartSessionSettingV1_0_0, SupportAgentConfigV1_0_0,
+    create_start_session_setting_migrator,
+};
 
 // Re-export task DTOs and migrator
 pub use task::{TaskV1_0_0, create_task_migrator};

@@ -25,6 +25,7 @@ mod interaction_manager_trait;
 mod message;
 mod model;
 mod repository;
+mod start_setting;
 mod user_input;
 
 // Re-export public API
@@ -38,4 +39,8 @@ pub use model::{
     AutoChatConfig, ContextMode, PLACEHOLDER_WORKSPACE_ID, SandboxState, Session, StopCondition,
 };
 pub use repository::SessionRepository;
+pub use start_setting::{
+    get_default_settings, SessionExecutionMode, SettingSource, StartSessionSetting,
+    SupportAgentBackend, SupportAgentConfig, SupportAgentType,
+};
 pub use user_input::UserInput;

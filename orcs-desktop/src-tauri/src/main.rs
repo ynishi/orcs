@@ -10,6 +10,7 @@ use orcs_execution::tracing_layer::OrchestratorEvent;
 use orcs_infrastructure::paths::{OrcsPaths, ServiceType};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
@@ -119,11 +120,36 @@ fn main() {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
 
-                // Setup System Tray
+                // Setup System Tray with Menu
                 let app_handle = app.handle().clone();
+                let app_handle_for_menu = app.handle().clone();
+
+                // Create menu items
+                let open_launcher = MenuItemBuilder::with_id("open_launcher", "Open Launcher")
+                    .build(app)?;
+                let quit = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
+
+                // Create menu
+                let menu = MenuBuilder::new(app)
+                    .item(&open_launcher)
+                    .separator()
+                    .item(&quit)
+                    .build()?;
+
+                // Build tray with menu (initial working pattern + menu)
                 let _tray = TrayIconBuilder::new()
                     .icon(app.default_window_icon().unwrap().clone())
                     .tooltip("ORCS Launcher")
+                    .menu(&menu)
+                    .on_menu_event(move |app, event| match event.id().as_ref() {
+                        "open_launcher" => {
+                            toggle_launcher_window(&app_handle_for_menu);
+                        }
+                        "quit" => {
+                            app.exit(0);
+                        }
+                        _ => {}
+                    })
                     .on_tray_icon_event(move |_tray, event| {
                         if let TrayIconEvent::Click {
                             button: MouseButton::Left,

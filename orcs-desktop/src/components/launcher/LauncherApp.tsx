@@ -8,6 +8,7 @@ import {
   IconClipboard,
   IconHistory,
 } from '@tabler/icons-react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 interface LauncherSlot {
   id: string;
@@ -56,6 +57,14 @@ export function LauncherApp() {
     // TODO: Execute slash command
   }, []);
 
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    // Only start dragging on left click and not on buttons
+    if (e.buttons !== 1 || (e.target as HTMLElement).closest('button')) {
+      return;
+    }
+    getCurrentWindow().startDragging();
+  }, []);
+
   return (
     <Paper
       p="xs"
@@ -69,7 +78,9 @@ export function LauncherApp() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        cursor: 'move',
       }}
+      onMouseDown={handleMouseDown}
       onDragOver={(e) => e.preventDefault()}
       onDragLeave={handleDragLeave}
     >

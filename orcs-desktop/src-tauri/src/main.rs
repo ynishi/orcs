@@ -10,8 +10,48 @@ use orcs_execution::tracing_layer::OrchestratorEvent;
 use orcs_infrastructure::paths::{OrcsPaths, ServiceType};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{Emitter, Manager};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
 use tracing_subscriber::{filter::LevelFilter, prelude::*};
+
+const LAUNCHER_WINDOW_LABEL: &str = "launcher";
+
+fn toggle_launcher_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window(LAUNCHER_WINDOW_LABEL) {
+        // Window exists - toggle visibility
+        if window.is_visible().unwrap_or(false) {
+            let _ = window.hide();
+        } else {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    } else {
+        // Create launcher window
+        match WebviewWindowBuilder::new(
+            app,
+            LAUNCHER_WINDOW_LABEL,
+            WebviewUrl::App("/launcher".into()),
+        )
+        .title("ORCS Launcher")
+        .inner_size(400.0, 80.0)
+        .resizable(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .center()
+        .build()
+        {
+            Ok(window) => {
+                let _ = window.set_focus();
+                tracing::info!("[Launcher] Created launcher window");
+            }
+            Err(e) => {
+                tracing::error!("[Launcher] Failed to create launcher window: {}", e);
+            }
+        }
+    }
+}
 
 fn main() {
     let path_type = OrcsPaths::new(None)
@@ -78,6 +118,38 @@ fn main() {
                 #[cfg(desktop)]
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
+
+                // Setup System Tray
+                let app_handle = app.handle().clone();
+                let _tray = TrayIconBuilder::new()
+                    .icon(app.default_window_icon().unwrap().clone())
+                    .tooltip("ORCS Launcher")
+                    .on_tray_icon_event(move |_tray, event| {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } = event
+                        {
+                            toggle_launcher_window(&app_handle);
+                        }
+                    })
+                    .build(app)?;
+
+                // Setup Global Shortcut (Cmd+Shift+O)
+                let app_handle_for_shortcut = app.handle().clone();
+                let shortcut = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::KeyO);
+                app.handle().plugin(
+                    tauri_plugin_global_shortcut::Builder::new()
+                        .with_handler(move |_app, _shortcut, event| {
+                            if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed
+                            {
+                                toggle_launcher_window(&app_handle_for_shortcut);
+                            }
+                        })
+                        .build(),
+                )?;
+                app.global_shortcut().register(shortcut)?;
 
                 let handle_for_events = app.handle().clone();
                 tauri::async_runtime::spawn(async move {

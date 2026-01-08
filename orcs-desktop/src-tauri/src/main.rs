@@ -36,9 +36,9 @@ fn toggle_launcher_window(app: &tauri::AppHandle) {
             WebviewUrl::App("/launcher".into()),
         )
         .title("ORCS Launcher")
-        .inner_size(400.0, 80.0)
-        .resizable(false)
-        .decorations(false)
+        .inner_size(400.0, 100.0)  // Slightly larger to account for title bar
+        .resizable(true)
+        .decorations(true)  // Keep true to allow setSize (Traffic Lights hidden via plugin)
         .always_on_top(true)
         .skip_taskbar(true)
         .center()

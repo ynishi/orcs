@@ -239,13 +239,13 @@ orcs-launcher/
 
 ## Detailed Design
 
-### 1. LaunchSessionSetting（コア設計）
+### 1. StartSessionSetting（コア設計）
 
 SlashCommand実行時のSession起動設定をまとめて定義する。これがORCSバックエンドの能力を引き出す鍵。
 
 ```typescript
-// types/launch_session_setting.ts
-export interface LaunchSessionSetting {
+// types/start_session_setting.ts
+export interface StartSessionSetting {
   /** 設定ID */
   id: string;
   /** 表示名 */
@@ -291,7 +291,7 @@ export interface LaunchSessionSetting {
 #### 設定例
 
 ```typescript
-const codeReviewSetting: LaunchSessionSetting = {
+const codeReviewSetting: StartSessionSetting = {
   id: 'code-review',
   name: 'Code Review',
   icon: '🔍',
@@ -308,7 +308,7 @@ const codeReviewSetting: LaunchSessionSetting = {
   autoCopyResult: false,
 };
 
-const translateDocSetting: LaunchSessionSetting = {
+const translateDocSetting: StartSessionSetting = {
   id: 'translate-doc',
   name: 'Translate to EN',
   icon: '🌐',
@@ -330,10 +330,10 @@ const translateDocSetting: LaunchSessionSetting = {
 
 #### 既存Session設定との統合
 
-LaunchSessionSettingは、現在ChatPanel/StatusBarに散在する設定を「起動時プリセット」として束ねる。
+StartSessionSettingは、現在ChatPanel/StatusBarに散在する設定を「起動時プリセット」として束ねる。
 
 ```typescript
-export interface LaunchSessionSetting {
+export interface StartSessionSetting {
   // ... 前述のフィールド ...
 
   // === Session Behavior（StatusBar設定の統合）===
@@ -385,7 +385,7 @@ export interface LaunchSessionSetting {
 
 **既存UIとの対応表**:
 
-| 既存UI | 場所 | LaunchSessionSetting |
+| 既存UI | 場所 | StartSessionSetting |
 |--------|------|----------------------|
 | MUTE トグル | ChatPanel | `initialMuted` |
 | AutoChat設定 | Modal | `autoChatConfig` |
@@ -399,7 +399,7 @@ export interface LaunchSessionSetting {
 
 #### 汎用Launcherとの違い
 
-| 汎用Launcher | Orcs Launcher + LaunchSessionSetting |
+| 汎用Launcher | Orcs Launcher + StartSessionSetting |
 |--------------|--------------------------------------|
 | Snippet実行 | **Session起動 + Agent指定** |
 | テキスト置換 | **Workspace連携 + ファイル添付** |
@@ -514,8 +514,8 @@ const reviewCommand: SlashCommand = {
 #### Launcherとの統合
 
 ```typescript
-// LaunchSessionSettingの拡張
-export interface LaunchSessionSetting {
+// StartSessionSettingの拡張
+export interface StartSessionSetting {
   // ... 既存フィールド ...
 
   // === SupportAgent Direct Mode ===
@@ -533,34 +533,55 @@ export interface LaunchSessionSetting {
 
 を選択できる。
 
-### 3. IconBar Component
+### 3. LauncherSlot / LauncherConfig
 
-akatsuki ai-agent-uiの設計思想を参考に：
+LauncherSlotは**SlashCommand + StartSessionSetting**の参照 + Launcher固有設定。
 
 ```typescript
-// types/quick_action.ts（拡張）
-export interface LauncherSlot extends QuickActionSlot {
-  /** LaunchSessionSettingへの参照 */
-  launchSettingId: string;
-  /** ドロップ対応のMIMEタイプ */
-  acceptMimeTypes?: string[];
-  /** ドロップ時の引数マッピング */
-  dropArgumentMapping?: 'file_path' | 'file_content' | 'custom';
+interface LauncherSlot {
+  slotId: string;
+
+  /** SlashCommand参照 */
+  slashCommandName: string;
+
+  /** 起動設定（Optionalで上書き） */
+  startSessionSettingId?: string;
+
+  /** UI設定（未指定→SlashCommandから引き継ぎ） */
+  icon?: string;
+  description?: string;
+  color?: string;
+
+  // === Launcher固有設定 ===
+  /** ファイルD&D時の扱い */
+  fileHandling?: {
+    attachTo: 'message' | 'workspace' | 'both';
+    autoAnalyze: boolean;
+  };
+  /** 結果の表示方法 */
+  resultDisplay?: 'popover' | 'notification' | 'open_session';
+  /** 結果を自動コピー */
+  autoCopyResult?: boolean;
 }
 
-export interface LauncherConfig {
+interface LauncherConfig {
   slots: LauncherSlot[];
   maxVisibleSlots: number;
-  /** 表示モード */
   displayMode: 'floating' | 'menu_bar' | 'both';
-  /** グローバルショートカット */
   globalShortcut?: string;
-  /** 自動非表示（秒、0で無効） */
   autoHideSeconds: number;
 }
 ```
 
-### 2. Drop Zone & File Handling
+#### 保存場所
+
+| データ | パス |
+|--------|------|
+| SlashCommand | 既存のまま（Workspace単位） |
+| StartSessionSetting | 既存のまま（Workspace単位） |
+| LauncherConfig | `~/Library/Preferences/com.orcs-app/launcher_config.json`（グローバル） |
+
+### 4. Drop Zone & File Handling
 
 ```typescript
 interface DropResult {
@@ -593,7 +614,7 @@ async function handleFileDrop(result: DropResult): Promise<void> {
 }
 ```
 
-### 3. Result Popover
+### 5. Result Popover
 
 ```typescript
 interface ExecutionResult {
@@ -614,7 +635,7 @@ interface ExecutionResult {
 }
 ```
 
-### 4. History Management
+### 6. History Management
 
 akatsukiのuseAIUndoを参考に：
 
@@ -641,7 +662,7 @@ function useHistory(maxEntries: number = 50) {
 }
 ```
 
-### 5. Tauri Configuration
+### 7. Tauri Configuration
 
 ```rust
 // tauri.conf.json 相当の設定
@@ -672,7 +693,7 @@ function useHistory(maxEntries: number = 50) {
 
 **位置保存**: Launcherウィンドウの位置をローカルストレージに保存し、次回起動時に復元する。
 
-### 6. Global Shortcut Implementation
+### 8. Global Shortcut Implementation
 
 ```rust
 // src-tauri/src/global_shortcut.rs

@@ -11,17 +11,14 @@ import {
   IconCopy,
   IconCheck,
   IconExternalLink,
+  IconSettings,
+  IconWand,
 } from '@tabler/icons-react';
 import { getCurrentWindow, LogicalPosition, LogicalSize, currentMonitor } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
-import type { SlashCommand, ExpandedSlashCommand } from '../../types/slash_command';
-
-interface LauncherSlot {
-  id: string;
-  name: string;
-  icon: React.ReactNode;
-  command: string;
-}
+import type { SlashCommand, ExpandedSlashCommand, ExecutionMode } from '../../types/slash_command';
+import type { LauncherSlot } from '../../types/launcher';
+import { useLauncherConfig } from '../../hooks/useLauncherConfig';
 
 interface ExecutionResult {
   content: string;
@@ -29,31 +26,33 @@ interface ExecutionResult {
   timestamp: Date;
 }
 
-// Default slots (fallback if no custom SlashCommands)
-const defaultSlots: LauncherSlot[] = [
-  { id: 'review', name: 'Code Review', icon: <IconCode size={20} />, command: '/review' },
-  { id: 'summarize', name: 'Summarize', icon: <IconFileText size={20} />, command: '/summarize' },
-  { id: 'translate', name: 'Translate', icon: <IconLanguage size={20} />, command: '/translate' },
-  { id: 'chat', name: 'Chat', icon: <IconMessage size={20} />, command: '/chat' },
-  { id: 'clipboard', name: 'From Clipboard', icon: <IconClipboard size={20} />, command: '/clipboard' },
-];
-
-// Icon mapping for SlashCommands
+// Icon mapping for SlashCommands and slots
 const iconMap: Record<string, React.ReactNode> = {
   '📝': <IconFileText size={20} />,
   '🔍': <IconCode size={20} />,
   '🌐': <IconLanguage size={20} />,
   '💬': <IconMessage size={20} />,
   '📋': <IconClipboard size={20} />,
+  '⚙️': <IconSettings size={20} />,
+  '✨': <IconWand size={20} />,
 };
 
 const COLLAPSED_HEIGHT = 100;
 const EXPANDED_HEIGHT = 350;
 
+// Resolved slot with SlashCommand info for rendering
+interface ResolvedSlot {
+  slot: LauncherSlot;
+  command: SlashCommand | null;
+  icon: React.ReactNode;
+  name: string;
+}
+
 export function LauncherApp() {
+  const { visibleSlots, isLoading: isConfigLoading } = useLauncherConfig();
   const [isDragging, setIsDragging] = useState(false);
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
-  const [slots, setSlots] = useState<LauncherSlot[]>(defaultSlots);
+  const [resolvedSlots, setResolvedSlots] = useState<ResolvedSlot[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
   const [result, setResult] = useState<ExecutionResult | null>(null);
@@ -91,26 +90,46 @@ export function LauncherApp() {
     };
   }, []);
 
-  // Load SlashCommands on mount
+  // Resolve slots with SlashCommand info when visibleSlots change
   useEffect(() => {
-    const loadSlashCommands = async () => {
-      try {
-        const commands = await invoke<SlashCommand[]>('list_slash_commands');
-        if (commands.length > 0) {
-          const loadedSlots: LauncherSlot[] = commands.slice(0, 5).map((cmd) => ({
-            id: cmd.name,
-            name: cmd.description || cmd.name,
-            icon: iconMap[cmd.icon] || <IconCode size={20} />,
-            command: `/${cmd.name}`,
-          }));
-          setSlots(loadedSlots);
-        }
-      } catch (e) {
-        console.warn('[Launcher] Failed to load slash commands, using defaults:', e);
+    const resolveSlots = async () => {
+      if (visibleSlots.length === 0) {
+        setResolvedSlots([]);
+        return;
       }
+
+      const resolved: ResolvedSlot[] = await Promise.all(
+        visibleSlots.map(async (slot) => {
+          try {
+            const cmd = await invoke<SlashCommand | null>('get_slash_command', {
+              name: slot.slashCommandName,
+            });
+
+            // Determine icon (slot override > command icon > default)
+            const iconKey = slot.icon || cmd?.icon || '⚡';
+            const icon = iconMap[iconKey] || <IconCode size={20} />;
+
+            // Determine name (slot description > command description > command name)
+            const name = slot.description || cmd?.description || slot.slashCommandName;
+
+            return { slot, command: cmd, icon, name };
+          } catch (e) {
+            console.warn(`[Launcher] Failed to load command ${slot.slashCommandName}:`, e);
+            return {
+              slot,
+              command: null,
+              icon: iconMap[slot.icon || '⚡'] || <IconCode size={20} />,
+              name: slot.description || slot.slashCommandName,
+            };
+          }
+        })
+      );
+
+      setResolvedSlots(resolved);
     };
-    loadSlashCommands();
-  }, []);
+
+    resolveSlots();
+  }, [visibleSlots]);
 
   // Resize window when expanded state changes (skip first render)
   useEffect(() => {
@@ -168,17 +187,16 @@ export function LauncherApp() {
     setDragOverSlot(null);
   }, []);
 
-  const executeCommand = useCallback(async (command: string, filePaths?: string[]) => {
+  const executeCommand = useCallback(async (resolvedSlot: ResolvedSlot, filePaths?: string[]) => {
     setIsExecuting(true);
     setIsExpanded(true);
     setResult(null);
 
-    try {
-      const commandName = command.replace(/^\//, '');
-      const args = filePaths?.join(' ') || null;
+    const { slot, command: cmdInfo } = resolvedSlot;
 
-      // Get command info to determine type
-      const cmdInfo = await invoke<SlashCommand | null>('get_slash_command', { name: commandName });
+    try {
+      const commandName = slot.slashCommandName;
+      const args = filePaths?.join(' ') || null;
 
       if (!cmdInfo) {
         throw new Error(`Command '${commandName}' not found`);
@@ -186,7 +204,27 @@ export function LauncherApp() {
 
       let resultContent: string;
 
-      if (cmdInfo.type === 'task') {
+      // Check execution mode: SupportAgent takes priority
+      const executionMode: ExecutionMode = cmdInfo.executionMode || 'standard';
+
+      if (executionMode === 'support_agent') {
+        // SupportAgent direct execution
+        const supportAgentType = cmdInfo.supportAgentType || 'summary';
+
+        // Expand the prompt template first
+        const expanded = await invoke<ExpandedSlashCommand>('expand_command_template', {
+          commandName,
+          args,
+        });
+
+        // Execute via SupportAgent
+        resultContent = await invoke<string>('execute_support_agent_direct', {
+          agentType: supportAgentType,
+          prompt: expanded.content,
+          // Use slot's startSessionSettingId if available
+          settingId: slot.startSessionSettingId ?? null,
+        });
+      } else if (cmdInfo.type === 'task') {
         // Task type: execute directly
         resultContent = await invoke<string>('execute_task_command', {
           commandName,
@@ -216,6 +254,15 @@ export function LauncherApp() {
         status: 'success',
         timestamp: new Date(),
       });
+
+      // Auto-copy result if configured
+      if (slot.autoCopyResult && resultContent) {
+        try {
+          await navigator.clipboard.writeText(resultContent);
+        } catch (e) {
+          console.warn('[Launcher] Failed to auto-copy result:', e);
+        }
+      }
     } catch (error) {
       console.error('[Launcher] Command execution failed:', error);
       setResult({
@@ -228,23 +275,23 @@ export function LauncherApp() {
     }
   }, []);
 
-  const handleDrop = useCallback(async (e: React.DragEvent, slot: LauncherSlot) => {
+  const handleDrop = useCallback(async (e: React.DragEvent, resolvedSlot: ResolvedSlot) => {
     e.preventDefault();
     setIsDragging(false);
     setDragOverSlot(null);
 
     const files = Array.from(e.dataTransfer.files);
     if (files.length > 0) {
-      console.log(`[Launcher] Dropped ${files.length} file(s) on ${slot.name}`);
+      console.log(`[Launcher] Dropped ${files.length} file(s) on ${resolvedSlot.name}`);
       // Get file paths (Tauri provides paths for dropped files)
       const filePaths = files.map((f) => (f as File & { path?: string }).path).filter(Boolean) as string[];
-      await executeCommand(slot.command, filePaths);
+      await executeCommand(resolvedSlot, filePaths);
     }
   }, [executeCommand]);
 
-  const handleSlotClick = useCallback((slot: LauncherSlot) => {
-    console.log(`[Launcher] Clicked ${slot.name}, command: ${slot.command}`);
-    executeCommand(slot.command);
+  const handleSlotClick = useCallback((resolvedSlot: ResolvedSlot) => {
+    console.log(`[Launcher] Clicked ${resolvedSlot.name}, command: /${resolvedSlot.slot.slashCommandName}`);
+    executeCommand(resolvedSlot);
   }, [executeCommand]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -356,25 +403,29 @@ export function LauncherApp() {
             </ActionIcon>
           </Tooltip>
 
-          {slots.map((slot) => (
-            <Tooltip key={slot.id} label={slot.name} position="bottom">
-              <ActionIcon
-                size="lg"
-                variant={dragOverSlot === slot.id ? 'filled' : 'subtle'}
-                color={dragOverSlot === slot.id ? 'blue' : 'gray'}
-                onClick={() => handleSlotClick(slot)}
-                onDragOver={(e) => handleDragOver(e, slot.id)}
-                onDragLeave={handleDragLeave}
-                onDrop={(e) => handleDrop(e, slot)}
-                style={{
-                  transition: 'all 0.2s ease',
-                  transform: dragOverSlot === slot.id ? 'scale(1.1)' : 'scale(1)',
-                }}
-              >
-                {slot.icon}
-              </ActionIcon>
-            </Tooltip>
-          ))}
+          {isConfigLoading ? (
+            <Loader size="sm" />
+          ) : (
+            resolvedSlots.map((resolved) => (
+              <Tooltip key={resolved.slot.slotId} label={resolved.name} position="bottom">
+                <ActionIcon
+                  size="lg"
+                  variant={dragOverSlot === resolved.slot.slotId ? 'filled' : 'subtle'}
+                  color={dragOverSlot === resolved.slot.slotId ? 'blue' : (resolved.slot.color || 'gray')}
+                  onClick={() => handleSlotClick(resolved)}
+                  onDragOver={(e) => handleDragOver(e, resolved.slot.slotId)}
+                  onDragLeave={handleDragLeave}
+                  onDrop={(e) => handleDrop(e, resolved)}
+                  style={{
+                    transition: 'all 0.2s ease',
+                    transform: dragOverSlot === resolved.slot.slotId ? 'scale(1.1)' : 'scale(1)',
+                  }}
+                >
+                  {resolved.icon}
+                </ActionIcon>
+              </Tooltip>
+            ))
+          )}
         </Group>
 
         {isDragging && (

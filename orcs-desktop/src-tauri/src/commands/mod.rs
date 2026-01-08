@@ -128,6 +128,7 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sy
         session::generate_action_plan,
         session::generate_expertise,
         session::generate_concept_issue,
+        session::execute_support_agent_direct,
         session::cancel_current_operation,
         session::reset_cancel_flag,
         session::enter_sandbox_mode,

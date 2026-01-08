@@ -1696,6 +1696,74 @@ pub async fn generate_concept_issue(
 }
 
 // ============================================================================
+// Direct SupportAgent Execution (for Launcher)
+// ============================================================================
+
+/// Executes a SupportAgent operation directly without a session context.
+/// This is used by the Launcher for quick AI operations.
+#[tauri::command]
+pub async fn execute_support_agent_direct(
+    agent_type: String,
+    prompt: String,
+    setting_id: Option<String>,
+    _state: State<'_, AppState>,
+) -> Result<String, String> {
+    use orcs_application::SessionSupportAgentService;
+
+    tracing::info!(
+        "[SupportAgentDirect] Executing {} with setting_id: {:?}",
+        agent_type,
+        setting_id
+    );
+
+    // TODO: Load StartSessionSetting by setting_id if provided and use its config
+    // For now, use default configuration
+    let service = SessionSupportAgentService::new();
+
+    let result = match agent_type.as_str() {
+        "summary" => {
+            service
+                .generate_summary(&prompt)
+                .await
+                .map_err(|e| format!("Summary generation failed: {}", e))?
+        }
+        "action_plan" => {
+            service
+                .generate_action_plan(&prompt)
+                .await
+                .map_err(|e| format!("Action plan generation failed: {}", e))?
+        }
+        "expertise" => {
+            service
+                .generate_expertise(&prompt)
+                .await
+                .map_err(|e| format!("Expertise generation failed: {}", e))?
+        }
+        "concept_issue" => {
+            service
+                .generate_concept_issue(&prompt)
+                .await
+                .map_err(|e| format!("Concept/Issue generation failed: {}", e))?
+        }
+        "custom" => {
+            // For custom type, just return the prompt processed through summary
+            // (can be extended later for custom prompts)
+            service
+                .generate_summary(&prompt)
+                .await
+                .map_err(|e| format!("Custom execution failed: {}", e))?
+        }
+        _ => {
+            return Err(format!("Unknown agent type: {}", agent_type));
+        }
+    };
+
+    tracing::info!("[SupportAgentDirect] Execution completed successfully");
+
+    Ok(result)
+}
+
+// ============================================================================
 // Operation Cancellation
 // ============================================================================
 

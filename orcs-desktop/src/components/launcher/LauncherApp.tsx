@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Group, ActionIcon, Tooltip, Paper, Text } from '@mantine/core';
 import {
   IconCode,
@@ -9,6 +9,7 @@ import {
   IconHistory,
 } from '@tabler/icons-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { invoke } from '@tauri-apps/api/core';
 
 interface LauncherSlot {
   id: string;
@@ -28,6 +29,36 @@ const defaultSlots: LauncherSlot[] = [
 export function LauncherApp() {
   const [isDragging, setIsDragging] = useState(false);
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
+
+  // Set full-height styles and enable macOS rounded corners
+  useEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = `
+      html, body, #root {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+    `;
+    document.head.appendChild(style);
+
+    // Enable macOS native rounded corners and hide traffic lights (no-op on other platforms)
+    const window = getCurrentWindow();
+    invoke('enable_modern_window_style', {
+      window,
+      cornerRadius: 12,
+    }).catch((e) => console.warn('[Launcher] Failed to enable rounded corners:', e));
+
+    invoke('hide_traffic_lights', { window })
+      .catch((e) => console.warn('[Launcher] Failed to hide traffic lights:', e));
+
+    return () => {
+      document.head.removeChild(style);
+    };
+  }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent, slotId: string) => {
     e.preventDefault();
@@ -68,17 +99,16 @@ export function LauncherApp() {
   return (
     <Paper
       p="xs"
-      radius="md"
+      radius={0}
       style={{
-        backgroundColor: 'rgba(30, 30, 30, 0.95)',
-        backdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255, 255, 255, 0.1)',
+        backgroundColor: 'rgba(255, 255, 255, 0.98)',
         width: '100%',
         height: '100%',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         cursor: 'move',
+        boxSizing: 'border-box',
       }}
       onMouseDown={handleMouseDown}
       onDragOver={(e) => e.preventDefault()}

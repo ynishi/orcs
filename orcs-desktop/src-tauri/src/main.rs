@@ -2,6 +2,7 @@
 
 mod app;
 mod commands;
+mod plugins;
 mod slash_commands;
 
 use chrono::Local;
@@ -11,7 +12,7 @@ use orcs_infrastructure::paths::{OrcsPaths, ServiceType};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::tray::TrayIconBuilder;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
 use tracing_subscriber::{filter::LevelFilter, prelude::*};
@@ -121,7 +122,6 @@ fn main() {
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
 
                 // Setup System Tray with Menu
-                let app_handle = app.handle().clone();
                 let app_handle_for_menu = app.handle().clone();
 
                 // Create menu items
@@ -136,10 +136,10 @@ fn main() {
                     .item(&quit)
                     .build()?;
 
-                // Build tray with menu (initial working pattern + menu)
+                // Build tray with menu only (no click-to-toggle, macOS uses menu)
                 let _tray = TrayIconBuilder::new()
                     .icon(app.default_window_icon().unwrap().clone())
-                    .tooltip("ORCS Launcher")
+                    .tooltip("ORCS Desktop")
                     .menu(&menu)
                     .on_menu_event(move |app, event| match event.id().as_ref() {
                         "open_launcher" => {
@@ -149,16 +149,6 @@ fn main() {
                             app.exit(0);
                         }
                         _ => {}
-                    })
-                    .on_tray_icon_event(move |_tray, event| {
-                        if let TrayIconEvent::Click {
-                            button: MouseButton::Left,
-                            button_state: MouseButtonState::Up,
-                            ..
-                        } = event
-                        {
-                            toggle_launcher_window(&app_handle);
-                        }
                     })
                     .build(app)?;
 
@@ -283,7 +273,18 @@ fn main() {
                     });
                 }
             })
-            .run(tauri::generate_context!())
-            .expect("error while running tauri application");
+            .build(tauri::generate_context!())
+            .expect("error while building tauri application")
+            .run(|app_handle, event| {
+                // Handle Dock icon click on macOS
+                if let tauri::RunEvent::Reopen { .. } = event {
+                    // Show and focus the main window when Dock icon is clicked
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                        tracing::info!("[Dock] Main window activated via Dock click");
+                    }
+                }
+            });
     });
 }

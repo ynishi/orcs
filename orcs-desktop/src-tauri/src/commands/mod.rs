@@ -133,5 +133,10 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sy
         app_state::set_active_tab,
         app_state::reorder_tabs,
         app_state::update_tab_ui_state,
+        // macOS rounded corners plugin
+        crate::plugins::mac_rounded_corners::enable_rounded_corners,
+        crate::plugins::mac_rounded_corners::enable_modern_window_style,
+        crate::plugins::mac_rounded_corners::hide_traffic_lights,
+        crate::plugins::mac_rounded_corners::reposition_traffic_lights,
     ]
 }

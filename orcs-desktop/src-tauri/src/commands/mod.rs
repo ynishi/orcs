@@ -2,12 +2,14 @@ pub mod app_state;
 pub mod dialogue_presets;
 pub mod files;
 pub mod git;
+pub mod launcher_config;
 pub mod paths;
 pub mod personas;
 pub mod quick_actions;
 pub mod search;
 pub mod session;
 pub mod slash_commands;
+pub mod start_session_settings;
 pub mod tasks;
 pub mod user;
 pub mod workspaces;
@@ -109,6 +111,15 @@ pub fn handlers() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sy
         quick_actions::get_quick_actions,
         quick_actions::save_quick_actions,
         quick_actions::update_quick_action_slot,
+        start_session_settings::list_start_session_settings,
+        start_session_settings::get_start_session_setting,
+        start_session_settings::save_start_session_setting,
+        start_session_settings::delete_start_session_setting,
+        launcher_config::get_launcher_config,
+        launcher_config::save_launcher_config,
+        launcher_config::get_launcher_slot,
+        launcher_config::update_launcher_slot,
+        launcher_config::remove_launcher_slot,
         session::get_auto_chat_config,
         session::update_auto_chat_config,
         session::get_auto_chat_status,

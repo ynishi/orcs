@@ -1,7 +1,14 @@
+import { SupportAgentType } from './start_session_setting';
+
 /**
  * Type of slash command execution
  */
 export type CommandType = 'prompt' | 'shell' | 'task';
+
+/**
+ * Execution mode for slash commands
+ */
+export type ExecutionMode = 'standard' | 'support_agent';
 
 /**
  * Custom slash command definition
@@ -23,6 +30,10 @@ export interface SlashCommand {
   argsDescription?: string;
   /** Task execution strategy blueprint (JSON serialized) for task type commands */
   taskBlueprint?: string;
+  /** Execution mode: Standard (through Session) or SupportAgent (direct execution) */
+  executionMode?: ExecutionMode;
+  /** Type of SupportAgent to use when executionMode is 'support_agent' */
+  supportAgentType?: SupportAgentType;
 }
 
 export interface ExpandedSlashCommand {

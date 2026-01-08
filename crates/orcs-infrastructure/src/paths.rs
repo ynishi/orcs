@@ -160,6 +160,10 @@ pub enum ServiceType {
     DialoguePreset,
     /// Slash command service (slash_commands/)
     SlashCommand,
+    /// Start session setting service (start_session_settings/)
+    StartSessionSetting,
+    /// Launcher config file (launcher_config.json) - global single file
+    LauncherConfig,
     /// Logs directory (logs/)
     Logs,
 }
@@ -340,6 +344,12 @@ impl OrcsPaths {
             }
             ServiceType::SlashCommand => {
                 Ok(PathType::Dir(self.config_dir()?.join("slash_commands")))
+            }
+            ServiceType::StartSessionSetting => {
+                Ok(PathType::Dir(self.data_dir()?.join("start_session_settings")))
+            }
+            ServiceType::LauncherConfig => {
+                Ok(PathType::File(self.config_dir()?.join("launcher_config.json")))
             }
             ServiceType::Logs => Ok(PathType::Dir(self.config_dir()?.join("logs"))),
         }

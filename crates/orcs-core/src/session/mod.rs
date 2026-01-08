@@ -26,6 +26,7 @@ mod message;
 mod model;
 mod repository;
 mod start_setting;
+mod start_setting_repository;
 mod user_input;
 
 // Re-export public API
@@ -43,4 +44,5 @@ pub use start_setting::{
     get_default_settings, SessionExecutionMode, SettingSource, StartSessionSetting,
     SupportAgentBackend, SupportAgentConfig, SupportAgentType,
 };
+pub use start_setting_repository::StartSessionSettingRepository;
 pub use user_input::UserInput;

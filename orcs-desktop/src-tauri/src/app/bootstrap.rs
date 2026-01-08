@@ -10,7 +10,7 @@ use orcs_core::{
     quick_action::QuickActionRepository,
     repository::SessionRepository,
     secret::SecretService,
-    session::{AppMode, PLACEHOLDER_WORKSPACE_ID},
+    session::{AppMode, PLACEHOLDER_WORKSPACE_ID, StartSessionSettingRepository},
     slash_command::SlashCommandRepository,
     state::repository::StateRepository,
     task::TaskRepository,
@@ -20,8 +20,9 @@ use orcs_core::{
 use orcs_execution::{TaskExecutor, tracing_layer::OrchestratorEvent};
 use orcs_infrastructure::{
     AppStateService, AsyncDirDialoguePresetRepository, AsyncDirPersonaRepository,
-    AsyncDirSessionRepository, AsyncDirSlashCommandRepository, AsyncDirTaskRepository,
-    FileQuickActionRepository, SecretServiceImpl, paths::OrcsPaths,
+    AsyncDirSessionRepository, AsyncDirSlashCommandRepository,
+    AsyncDirStartSessionSettingRepository, AsyncDirTaskRepository, FileQuickActionRepository,
+    LauncherConfigService, SecretServiceImpl, paths::OrcsPaths,
     user_service::ConfigBasedUserService, workspace_storage_service::FileSystemWorkspaceManager,
 };
 use tokio::sync::{Mutex, mpsc::UnboundedSender};
@@ -261,6 +262,22 @@ pub async fn bootstrap(event_tx: UnboundedSender<OrchestratorEvent>) -> AppBoots
     let quick_action_repository =
         quick_action_repository_concrete.clone() as Arc<dyn QuickActionRepository>;
 
+    // Create StartSessionSetting Repository
+    let start_session_setting_repository_concrete = Arc::new(
+        AsyncDirStartSessionSettingRepository::default()
+            .await
+            .expect("Failed to initialize StartSessionSetting Repository"),
+    );
+    let start_session_setting_repository =
+        start_session_setting_repository_concrete.clone() as Arc<dyn StartSessionSettingRepository>;
+
+    // Create LauncherConfig Service
+    let launcher_config_service = Arc::new(
+        LauncherConfigService::new()
+            .await
+            .expect("Failed to initialize LauncherConfig Service"),
+    );
+
     // Try to restore last session using SessionUseCase
     let restored = session_usecase.restore_last_session().await.ok().flatten();
 
@@ -350,6 +367,9 @@ pub async fn bootstrap(event_tx: UnboundedSender<OrchestratorEvent>) -> AppBoots
         cancel_flag: Arc::new(AtomicBool::new(false)),
         quick_action_repository,
         quick_action_repository_concrete,
+        start_session_setting_repository,
+        start_session_setting_repository_concrete,
+        launcher_config_service,
     };
 
     AppBootstrap { app_state }

@@ -69,7 +69,9 @@ pub use secret::{SecretConfigV1_0_0, create_secret_migrator};
 pub use session::{SessionV1_0_0, SessionV1_1_0, SessionV2_0_0, create_session_migrator};
 
 // Re-export slash_command DTOs and migrator
-pub use slash_command::{SlashCommandV1, SlashCommandV1_1, create_slash_command_migrator};
+pub use slash_command::{
+    SlashCommandV1, SlashCommandV1_1, SlashCommandV1_3, create_slash_command_migrator,
+};
 
 // Re-export start_session_setting DTOs and migrator
 pub use start_session_setting::{

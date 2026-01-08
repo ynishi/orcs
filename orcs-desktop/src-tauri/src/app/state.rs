@@ -6,13 +6,15 @@ use orcs_application::{AdhocPersonaService, SessionUseCase};
 use orcs_core::{
     dialogue::DialoguePresetRepository, persona::PersonaRepository,
     quick_action::QuickActionRepository, secret::SecretService, session::AppMode,
-    slash_command::SlashCommandRepository, task::TaskRepository, user::UserService,
+    session::StartSessionSettingRepository, slash_command::SlashCommandRepository,
+    task::TaskRepository, user::UserService,
 };
 use orcs_execution::TaskExecutor;
 use orcs_infrastructure::{
     AppStateService, AsyncDirDialoguePresetRepository, AsyncDirPersonaRepository,
-    AsyncDirSessionRepository, AsyncDirSlashCommandRepository, AsyncDirTaskRepository,
-    FileQuickActionRepository, workspace_storage_service::FileSystemWorkspaceManager,
+    AsyncDirSessionRepository, AsyncDirSlashCommandRepository,
+    AsyncDirStartSessionSettingRepository, AsyncDirTaskRepository, FileQuickActionRepository,
+    LauncherConfigService, workspace_storage_service::FileSystemWorkspaceManager,
 };
 use tokio::sync::Mutex;
 
@@ -41,4 +43,8 @@ pub struct AppState {
     pub quick_action_repository: Arc<dyn QuickActionRepository>,
     #[allow(dead_code)]
     pub quick_action_repository_concrete: Arc<FileQuickActionRepository>,
+    pub start_session_setting_repository: Arc<dyn StartSessionSettingRepository>,
+    #[allow(dead_code)]
+    pub start_session_setting_repository_concrete: Arc<AsyncDirStartSessionSettingRepository>,
+    pub launcher_config_service: Arc<LauncherConfigService>,
 }

@@ -782,6 +782,369 @@ interface AIHistoryEntry {
 - ファイルD&D → 結果表示までの体感レイテンシ
 - 本体Orcsを開かずに完結するタスクの割合
 
+---
+
+## 9. Launcher Settings（設定画面詳細設計）
+
+### 9.1 導線（アクセス方法）
+
+設定画面へのアクセス導線は3つ：
+
+```
+導線1: IconBar → 設定アイコン
+┌─────────────────────────────────────────┐
+│  ⚙️  │  📝  │  🔍  │  💬  │  📋  │  ⚡  │  ← ⚡ = 設定ボタン
+└─────────────────────────────────────────┘
+                                    ↓ クリック
+                           ┌──────────────┐
+                           │ Settings画面 │
+                           └──────────────┘
+
+導線2: TrayIconメニュー → "Preferences..."
+┌─────────────────────┐
+│ ✓ Show Launcher     │
+│ ─────────────────── │
+│   Preferences...    │  ← クリック → Settings画面
+│ ─────────────────── │
+│   Quit ORCS         │
+└─────────────────────┘
+
+導線3: スロット長押し → スロット編集
+┌─────────────────────────────────────────┐
+│       │  📝  │       │       │       │
+│       │ 長押 │       │       │       │
+│       │ 500ms│       │       │       │
+└───────┴──────┴───────────────────────────┘
+              ↓
+        ┌─────────────────┐
+        │ Edit Slot Modal │
+        └─────────────────┘
+```
+
+### 9.2 画面モード
+
+設定画面は**2つのモード**を持つ：
+
+| モード | 表示形式 | 用途 |
+|--------|----------|------|
+| **Inline Settings** | Launcher内で展開 | 軽量な設定変更（スロット並び替え等） |
+| **Full Settings** | 別ウィンドウ | 詳細設定（スロット詳細編集、グローバル設定） |
+
+```
+Inline Settings (Launcher内展開):
+┌─────────────────────────────────────────┐
+│  Settings                        [×]   │
+├─────────────────────────────────────────┤
+│  Slots (drag to reorder)               │
+│  ┌─────┬─────┬─────┬─────┬─────┬─────┐ │
+│  │ 📝  │ 🔍  │ 🌐  │ 💬  │ 📋  │ [+] │ │
+│  └─────┴─────┴─────┴─────┴─────┴─────┘ │
+│                                         │
+│  [Open Full Settings]                   │
+├─────────────────────────────────────────┤
+│  ⚙️  │  📝  │  🔍  │  💬  │  📋  │  ⚡  │
+└─────────────────────────────────────────┘
+
+Full Settings (別ウィンドウ, 600x500):
+┌─────────────────────────────────────────────────────────────┐
+│  Launcher Settings                                    [×]  │
+├─────────────────────────────────────────────────────────────┤
+│  ┌─────────────┐  ┌─────────────────────────────────────┐  │
+│  │ [General]   │  │  General Settings                   │  │
+│  │  Slots      │  │  ───────────────────────────────────│  │
+│  │  Shortcuts  │  │  Display Mode: [Floating ▾]         │  │
+│  │  About      │  │  Auto-hide: [Disabled ▾]            │  │
+│  └─────────────┘  │  Max Visible Slots: [5 ▾]           │  │
+│                   │                                     │  │
+│                   │  ☐ Start at login                   │  │
+│                   │  ☑ Show in menu bar                 │  │
+│                   └─────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 9.3 設定画面構成
+
+#### タブ構成
+
+| タブ | 内容 |
+|------|------|
+| **General** | 表示モード、自動非表示、起動設定 |
+| **Slots** | スロット一覧、追加/編集/削除/並び替え |
+| **Shortcuts** | グローバルショートカット設定 |
+| **About** | バージョン情報、ライセンス |
+
+#### General タブ
+
+```typescript
+interface GeneralSettings {
+  // Display
+  displayMode: 'floating' | 'menu_bar' | 'both';
+  autoHideSeconds: number;  // 0 = disabled
+  maxVisibleSlots: number;  // 1-10
+
+  // Behavior
+  startAtLogin: boolean;
+  showInMenuBar: boolean;
+  showDockIcon: boolean;
+
+  // Position (read-only, auto-saved)
+  lastPosition?: { x: number; y: number };
+}
+```
+
+**UI:**
+
+```
+┌─────────────────────────────────────────┐
+│  Display                                │
+│  ───────────────────────────────────────│
+│  Display Mode:     [Floating     ▾]     │
+│                    ├─ Floating          │
+│                    ├─ Menu Bar          │
+│                    └─ Both              │
+│                                         │
+│  Auto-hide:        [Disabled     ▾]     │
+│                    ├─ Disabled          │
+│                    ├─ 3 seconds         │
+│                    ├─ 5 seconds         │
+│                    └─ 10 seconds        │
+│                                         │
+│  Visible Slots:    [5          ▾]       │
+│                                         │
+│  ───────────────────────────────────────│
+│  Behavior                               │
+│  ───────────────────────────────────────│
+│  ☐ Start ORCS at login                  │
+│  ☑ Show icon in menu bar                │
+│  ☐ Show icon in Dock                    │
+└─────────────────────────────────────────┘
+```
+
+#### Slots タブ
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Slots                                          [+ Add]    │
+│  ───────────────────────────────────────────────────────────│
+│                                                             │
+│  ┌─ Slot 1 ─────────────────────────────────────────────┐  │
+│  │ ≡  📝  Code Review                              [⋯]  │  │
+│  │     /review • Session Mode                           │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+│  ┌─ Slot 2 ─────────────────────────────────────────────┐  │
+│  │ ≡  🔍  Summarize                                [⋯]  │  │
+│  │     /summarize • SupportAgent Mode                   │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+│  ┌─ Slot 3 ─────────────────────────────────────────────┐  │
+│  │ ≡  🌐  Translate                                [⋯]  │  │
+│  │     /translate • SupportAgent Mode                   │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+│  ≡ = Drag handle                                           │
+│  [⋯] = Context menu (Edit / Delete / Duplicate)           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+#### Slot編集モーダル
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Edit Slot                                           [×]   │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ┌─ Basic ──────────────────────────────────────────────┐  │
+│  │  SlashCommand:    [/review           ▾]              │  │
+│  │                   ├─ /review                         │  │
+│  │                   ├─ /summarize                      │  │
+│  │                   ├─ /translate                      │  │
+│  │                   └─ + Create new command...         │  │
+│  │                                                      │  │
+│  │  Icon:            [📝] [Change...]                   │  │
+│  │  Label:           [Code Review        ]              │  │
+│  │  Color:           [● Default ▾]                      │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+│  ┌─ Execution ──────────────────────────────────────────┐  │
+│  │  Start Setting:   [(Default)          ▾]             │  │
+│  │                   ├─ (Default)                       │  │
+│  │                   ├─ Quick Summary                   │  │
+│  │                   ├─ Deep Analysis                   │  │
+│  │                   └─ + Create new setting...         │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+│  ┌─ File Handling ──────────────────────────────────────┐  │
+│  │  When files dropped:                                 │  │
+│  │  ○ Attach to message                                 │  │
+│  │  ○ Add to workspace                                  │  │
+│  │  ○ Both                                              │  │
+│  │                                                      │  │
+│  │  ☑ Auto-analyze file type                           │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+│  ┌─ Result ─────────────────────────────────────────────┐  │
+│  │  Display result in:                                  │  │
+│  │  ○ Popover (in Launcher)                             │  │
+│  │  ○ System notification                               │  │
+│  │  ○ Open in ORCS main window                          │  │
+│  │                                                      │  │
+│  │  ☑ Auto-copy result to clipboard                    │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+│                              [Cancel]  [Save]              │
+└─────────────────────────────────────────────────────────────┘
+```
+
+#### Shortcuts タブ
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Keyboard Shortcuts                                         │
+│  ───────────────────────────────────────────────────────────│
+│                                                             │
+│  Toggle Launcher:     [⌘ ⇧ O      ] [Record]               │
+│                                                             │
+│  ───────────────────────────────────────────────────────────│
+│  Slot Shortcuts (1-9):                                      │
+│  ───────────────────────────────────────────────────────────│
+│                                                             │
+│  Slot 1 (/review):    [⌘ ⇧ 1      ] [Record]               │
+│  Slot 2 (/summarize): [⌘ ⇧ 2      ] [Record]               │
+│  Slot 3 (/translate): [⌘ ⇧ 3      ] [Record]               │
+│  ...                                                        │
+│                                                             │
+│  ───────────────────────────────────────────────────────────│
+│  [Restore Defaults]                                         │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 9.4 コンポーネント構成
+
+```
+src/components/launcher/
+├── LauncherApp.tsx              # メインLauncher UI
+├── settings/
+│   ├── LauncherSettings.tsx     # Full Settings画面（別ウィンドウ）
+│   ├── InlineSettings.tsx       # Inline Settings（Launcher内展開）
+│   ├── GeneralTab.tsx           # General設定タブ
+│   ├── SlotsTab.tsx             # Slots設定タブ
+│   ├── SlotCard.tsx             # スロットカード（並び替え対応）
+│   ├── SlotEditModal.tsx        # スロット編集モーダル
+│   ├── ShortcutsTab.tsx         # Shortcuts設定タブ
+│   ├── ShortcutRecorder.tsx     # ショートカット記録UI
+│   └── AboutTab.tsx             # About タブ
+├── IconBar.tsx                  # IconBar（設定ボタン追加）
+└── ResultPopover.tsx            # 結果表示
+```
+
+### 9.5 状態管理
+
+```typescript
+// hooks/useLauncherConfig.ts
+export function useLauncherConfig() {
+  const [config, setConfig] = useState<LauncherConfig | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    invoke<LauncherConfig>('get_launcher_config').then(setConfig);
+  }, []);
+
+  const updateConfig = async (updates: Partial<LauncherConfig>) => {
+    const newConfig = { ...config!, ...updates };
+    await invoke('save_launcher_config', { config: newConfig });
+    setConfig(newConfig);
+  };
+
+  const updateSlot = async (slot: LauncherSlot) => {
+    await invoke('update_launcher_slot', { slot });
+    // Refresh config
+  };
+
+  return { config, isLoading, updateConfig, updateSlot };
+}
+```
+
+### 9.6 設定画面ウィンドウ設定
+
+```json
+// tauri.conf.json
+{
+  "windows": [
+    {
+      "label": "launcher-settings",
+      "title": "Launcher Settings",
+      "url": "/launcher-settings",
+      "width": 600,
+      "height": 500,
+      "resizable": true,
+      "minWidth": 500,
+      "minHeight": 400,
+      "visible": false,
+      "center": true
+    }
+  ]
+}
+```
+
+### 9.7 導線フロー図
+
+```
+                    ┌─────────────────────┐
+                    │    LauncherApp      │
+                    └─────────────────────┘
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        │                     │                     │
+        ▼                     ▼                     ▼
+   ┌─────────┐         ┌───────────┐         ┌───────────┐
+   │Settings │         │  Slot     │         │ TrayIcon  │
+   │ Button  │         │ 長押し    │         │  Menu     │
+   └────┬────┘         └─────┬─────┘         └─────┬─────┘
+        │                    │                     │
+        ▼                    ▼                     │
+   ┌──────────────┐    ┌───────────────┐          │
+   │InlineSettings│    │SlotEditModal  │          │
+   │ (展開)       │    │               │          │
+   └──────┬───────┘    └───────────────┘          │
+          │                                        │
+          │ [Open Full Settings]                   │
+          │                                        │
+          ▼                                        ▼
+   ┌──────────────────────────────────────────────────┐
+   │              LauncherSettings                    │
+   │         (別ウィンドウ, 600x500)                  │
+   │                                                  │
+   │  ┌──────────┬─────────────────────────────────┐ │
+   │  │ General  │                                 │ │
+   │  │ Slots    │    設定内容エリア               │ │
+   │  │ Shortcuts│                                 │ │
+   │  │ About    │                                 │ │
+   │  └──────────┴─────────────────────────────────┘ │
+   └──────────────────────────────────────────────────┘
+```
+
+### 9.8 実装フェーズへの追加
+
+Phase 3に以下のタスクを追加：
+
+```
+### Phase 3: Enhanced UX (更新)
+- [ ] 履歴表示・管理
+- [ ] 設定パネル
+  - [ ] IconBarに設定ボタン追加
+  - [ ] InlineSettings実装
+  - [ ] LauncherSettings（Full）実装
+  - [ ] SlotEditModal実装
+  - [ ] ShortcutRecorder実装
+- [ ] TrayIconメニューに"Preferences..."追加
+- [ ] スロット長押し編集対応
+- [ ] 本体Session連携（Reveal機能）
+- [ ] 自動非表示
+```
+
+---
+
 ## Appendix
 
 ### A. 類似プロダクト比較

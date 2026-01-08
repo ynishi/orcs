@@ -1,8 +1,9 @@
 //! Slash command creation and update request models.
 
+use crate::session::SupportAgentType;
 use serde::{Deserialize, Serialize};
 
-use super::{CommandType, SlashCommand};
+use super::{CommandType, ExecutionMode, SlashCommand};
 
 /// Request to create a new slash command.
 ///
@@ -42,6 +43,16 @@ pub struct CreateSlashCommandRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(rename = "taskBlueprint")]
     pub task_blueprint: Option<String>,
+
+    /// Execution mode: Standard (through Session) or SupportAgent (direct execution)
+    #[serde(default)]
+    #[serde(rename = "executionMode")]
+    pub execution_mode: ExecutionMode,
+
+    /// Type of SupportAgent to use when execution_mode is SupportAgent
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "supportAgentType")]
+    pub support_agent_type: Option<SupportAgentType>,
 }
 
 fn default_icon() -> String {
@@ -93,6 +104,8 @@ impl CreateSlashCommandRequest {
             working_dir: self.working_dir,
             args_description: self.args_description,
             task_blueprint: self.task_blueprint,
+            execution_mode: self.execution_mode,
+            support_agent_type: self.support_agent_type,
         }
     }
 
@@ -107,6 +120,8 @@ impl CreateSlashCommandRequest {
             working_dir: cmd.working_dir.clone(),
             args_description: cmd.args_description.clone(),
             task_blueprint: cmd.task_blueprint.clone(),
+            execution_mode: cmd.execution_mode,
+            support_agent_type: cmd.support_agent_type.clone(),
         }
     }
 }
@@ -126,6 +141,8 @@ mod tests {
             working_dir: None,
             args_description: None,
             task_blueprint: None,
+            execution_mode: ExecutionMode::Standard,
+            support_agent_type: None,
         };
 
         assert!(req.validate().is_ok());
@@ -142,6 +159,8 @@ mod tests {
             working_dir: None,
             args_description: None,
             task_blueprint: None,
+            execution_mode: ExecutionMode::Standard,
+            support_agent_type: None,
         };
 
         assert!(req.validate().is_err());
@@ -158,6 +177,8 @@ mod tests {
             working_dir: None,
             args_description: None,
             task_blueprint: None,
+            execution_mode: ExecutionMode::Standard,
+            support_agent_type: None,
         };
 
         assert!(req.validate().is_err());
@@ -174,6 +195,8 @@ mod tests {
             working_dir: None,
             args_description: None,
             task_blueprint: None,
+            execution_mode: ExecutionMode::Standard,
+            support_agent_type: None,
         };
 
         assert!(req.validate().is_err());
@@ -190,11 +213,14 @@ mod tests {
             working_dir: Some("/tmp".to_string()),
             args_description: Some("args".to_string()),
             task_blueprint: None,
+            execution_mode: ExecutionMode::Standard,
+            support_agent_type: None,
         };
 
         let cmd = req.into_slash_command();
         assert_eq!(cmd.name, "test");
         assert_eq!(cmd.icon, "🔧");
         assert_eq!(cmd.command_type, CommandType::Shell);
+        assert_eq!(cmd.execution_mode, ExecutionMode::Standard);
     }
 }

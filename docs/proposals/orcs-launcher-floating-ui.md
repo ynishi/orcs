@@ -1,0 +1,699 @@
+# Orcs Launcher: Task-Direct Floating UI
+
+## Overview
+
+現状のAI/Agentツールは3つのパラダイムに分類できる：
+
+| パラダイム | 例 | 特徴 |
+|-----------|-----|------|
+| **Embedded型** | Cursor, Copilot | エディタ統合、コード文脈特化 |
+| **Chat Interface型** | ChatGPT, Claude.ai | 対話ベース、汎用的 |
+| **Launcher型** | Raycast AI, Alfred | コマンド/検索起点、拡張性重視 |
+
+本提案は、Launcher型に **ファイル直投げ → 即処理 → 結果PON** というシンプルなワークフローを加え、ORCSのSlashCommandエコシステムと直結させる。
+
+```
+[ファイルD&D] → [SlashCommand自動実行] → [結果PON] → [コピー/Reveal/本体連携]
+```
+
+### ORCSならではの価値
+
+| 既存Launcher (Raycast等) | Orcs Launcher |
+|--------------------------|---------------|
+| 検索・コマンド入力起点 | **ファイルD&D起点** |
+| 汎用AIアシスタント | **SlashCommand特化** |
+| 個別に拡張設定が必要 | **Workspace連携で即使える** |
+
+## Problem Statement
+
+### 各パラダイムの課題
+
+| タイプ | 例 | 課題 |
+|--------|-----|------|
+| **Embedded型** | Cursor, Copilot, Windsurf | エディタ依存、コンテキストは「今開いてるファイル」に限定 |
+| **Chat Interface型** | ChatGPT, Claude.ai | タスク実行までの手順が多い、認知負荷が高い |
+| **Launcher型** | Raycast AI, Alfred | 汎用的すぎる、独自設定が必要、ワークスペース連携なし |
+
+### Orcs Launcherが解決すること
+
+- **ファイル起点のTask直結** - D&Dするだけで処理が走る
+- **Zero Configuration** - ORCSのSlashCommandがそのまま使える
+- **常駐型軽量インターフェース** - 作業を中断せずAIを呼び出せる
+
+## Proposed Solution: Orcs Launcher
+
+### コンセプト
+
+Launcherの「常駐・軽量」 + ORCSの「SlashCommand実行力」を組み合わせた、シンプルで直感的なUI。
+
+**設計思想**:
+- **シンプル** - D&Dするだけで動く、設定不要
+- **直感的** - アイコンを見ればアクションがわかる
+- **Orcs Native** - 既存SlashCommand/Workspaceをそのまま活用
+
+### 主要機能
+
+1. **フローティングIconBar** - 常に画面上に表示される超軽量UI
+2. **ファイルDrag & Drop** - SlashCommandの引数として即座に処理
+3. **結果ポップオーバー** - 軽量な結果表示、コピー/Reveal対応
+4. **本体Session連携** - 詳細確認は本体Orcsで
+
+### UI形式
+
+```
+┌─────────────────────────────────────────┐
+│  ⚙️  │  📝  │  🔍  │  💬  │  📋  │  ▼  │  ← IconBar (常駐)
+└─────────────────────────────────────────┘
+        ↓ ファイルD&D or クリック
+┌─────────────────────────────────────────┐
+│  Result Popover                         │
+│  ─────────────────────────────────────  │
+│  [Review結果などがここに表示]            │
+│                                         │
+│  [Copy] [Reveal in Orcs] [Close]        │
+└─────────────────────────────────────────┘
+```
+
+### 呼び出し方式
+
+| 方式 | 説明 |
+|------|------|
+| **メニューバー常駐** | メニューバーアイコンをクリックでIconBar表示 |
+| **グローバルショートカット** | `Cmd + Shift + O` などで即座に表示 |
+| **フローティングウィンドウ** | 設定で常時表示モードも選択可能 |
+
+## Architecture
+
+### コンポーネント構成
+
+```
+orcs-launcher/
+├── src-tauri/
+│   ├── src/
+│   │   ├── main.rs              # エントリーポイント
+│   │   ├── tray.rs              # System Tray管理
+│   │   ├── global_shortcut.rs   # グローバルショートカット
+│   │   ├── window.rs            # ウィンドウ管理（Always on Top等）
+│   │   └── commands/
+│   │       ├── mod.rs
+│   │       ├── quick_actions.rs # QuickAction実行
+│   │       └── result.rs        # 結果管理
+│   └── Cargo.toml
+├── src/
+│   ├── App.tsx
+│   ├── components/
+│   │   ├── IconBar.tsx          # メインIconBar
+│   │   ├── IconButton.tsx       # 各アイコンボタン
+│   │   ├── DropZone.tsx         # D&D受け付け
+│   │   ├── ResultPopover.tsx    # 結果表示
+│   │   ├── HistoryDropdown.tsx  # 履歴表示
+│   │   └── ConfigPanel.tsx      # 設定パネル
+│   ├── hooks/
+│   │   ├── useQuickActions.ts   # QuickAction状態管理
+│   │   ├── useHistory.ts        # 履歴管理
+│   │   └── useOrcsBackend.ts    # Orcsバックエンド連携
+│   └── types/
+│       └── index.ts
+└── package.json
+```
+
+### Orcsバックエンドとの連携
+
+既存のOrcsバックエンドをそのまま活用：
+
+```
+┌──────────────────┐     IPC     ┌──────────────────┐
+│  Orcs Launcher   │ ←────────→ │   orcs-core      │
+│  (Tauri Window)  │             │   (Rust Backend) │
+└──────────────────┘             └──────────────────┘
+         ↓                                ↓
+   軽量UI表示                    SlashCommand実行
+   結果ポップオーバー             Session管理
+   履歴表示                      LLM呼び出し
+```
+
+#### 連携方式の選択肢
+
+| 方式 | メリット | デメリット |
+|------|----------|------------|
+| **A. 同一バイナリ（別ウィンドウ）** | シンプル、リソース共有 | 本体起動必須 |
+| **B. 別バイナリ（IPC通信）** | 独立起動可能 | 通信オーバーヘッド |
+| **C. 共有ライブラリ** | コード再利用最大化 | ビルド複雑化 |
+
+**推奨**: **方式A（同一バイナリ・別ウィンドウ）** から始め、必要に応じてBに移行。
+
+#### 起動・動作方針
+
+- **Launcher単独起動OK**: 本体Orcsは裏で動作し、D&D時に全面に来ない
+- **実装しやすい方式で**: コマンド実行時に本体起動 or 常時起動
+- **結果の永続化**: Sessionに保存（既存のReq/Res保存の仕組みを活用）
+- **Launcher位置の保存**: ユーザーが配置した位置を記憶
+
+## Detailed Design
+
+### 1. LaunchSessionSetting（コア設計）
+
+SlashCommand実行時のSession起動設定をまとめて定義する。これがORCSバックエンドの能力を引き出す鍵。
+
+```typescript
+// types/launch_session_setting.ts
+export interface LaunchSessionSetting {
+  /** 設定ID */
+  id: string;
+  /** 表示名 */
+  name: string;
+  /** アイコン */
+  icon: string;
+
+  // === Session設定 ===
+  /** 使用するSessionPreset */
+  sessionPreset?: string;
+  /** 起動するAgent */
+  agent?: string;
+  /** 対象Workspace（未指定でcurrent） */
+  workspaceId?: string;
+
+  // === 入力設定 ===
+  /** D&Dファイルの扱い */
+  fileHandling: {
+    /** 添付先 */
+    attachTo: 'message' | 'workspace' | 'both';
+    /** 自動解析（コード/ドキュメント判定等） */
+    autoAnalyze: boolean;
+  };
+  /** クリップボード自動添付 */
+  autoAttachClipboard: boolean;
+
+  // === 実行設定 ===
+  /** 実行するSlashCommand */
+  slashCommand: string;
+  /** デフォルト引数 */
+  defaultArgs?: string;
+  /** 実行モード */
+  executionMode: 'immediate' | 'confirm' | 'edit_prompt';
+
+  // === 出力設定 ===
+  /** 結果の表示方法 */
+  resultDisplay: 'popover' | 'notification' | 'open_session';
+  /** 自動コピー */
+  autoCopyResult: boolean;
+}
+```
+
+#### 設定例
+
+```typescript
+const codeReviewSetting: LaunchSessionSetting = {
+  id: 'code-review',
+  name: 'Code Review',
+  icon: '🔍',
+  sessionPreset: 'code-review-session',
+  agent: 'code-reviewer',
+  fileHandling: {
+    attachTo: 'message',
+    autoAnalyze: true,
+  },
+  autoAttachClipboard: false,
+  slashCommand: '/review',
+  executionMode: 'immediate',
+  resultDisplay: 'popover',
+  autoCopyResult: false,
+};
+
+const translateDocSetting: LaunchSessionSetting = {
+  id: 'translate-doc',
+  name: 'Translate to EN',
+  icon: '🌐',
+  sessionPreset: 'translation-session',
+  agent: 'translator',
+  workspaceId: 'docs-workspace',
+  fileHandling: {
+    attachTo: 'workspace',
+    autoAnalyze: false,
+  },
+  autoAttachClipboard: true,
+  slashCommand: '/translate',
+  defaultArgs: '--target=en',
+  executionMode: 'immediate',
+  resultDisplay: 'popover',
+  autoCopyResult: true,
+};
+```
+
+#### 既存Session設定との統合
+
+LaunchSessionSettingは、現在ChatPanel/StatusBarに散在する設定を「起動時プリセット」として束ねる。
+
+```typescript
+export interface LaunchSessionSetting {
+  // ... 前述のフィールド ...
+
+  // === Session Behavior（StatusBar設定の統合）===
+  sessionBehavior?: {
+    /** Context Mode: rich/clean */
+    contextMode?: 'rich' | 'clean';
+    /** Talk Style: Brainstorm/Casual/Debate等 */
+    talkStyle?: TalkStyleType;
+    /** Execution Strategy: broadcast/sequential/mentioned */
+    executionStrategy?: ExecutionStrategyType;
+    /** Conversation Mode: detailed/normal/concise/brief/discussion */
+    conversationMode?: ConversationModeType;
+    /** Dialogue Preset ID */
+    dialoguePresetId?: string;
+  };
+
+  // === Agent Config ===
+  agentConfig?: {
+    /** AI Backend */
+    backend?: PersonaBackend;
+    /** Model名 */
+    modelName?: string;
+    /** Session Scope: full/recent */
+    sessionScope?: 'full' | 'recent';
+    /** Gemini固有オプション */
+    geminiOptions?: {
+      thinking_level?: 'LOW' | 'MEDIUM' | 'HIGH';
+      google_search?: boolean;
+    };
+  };
+
+  // === AutoChat Config ===
+  autoChatConfig?: {
+    /** 最大自動対話ラウンド数 */
+    max_iterations?: number;
+    /** 停止条件 */
+    stop_condition?: 'iteration_count' | 'user_interrupt';
+    /** Web検索有効化 */
+    web_search_enabled?: boolean;
+  };
+
+  // === Persona Control ===
+  /** 参加させるPersona ID一覧 */
+  activePersonaIds?: string[];
+  /** 初期MUTE状態 */
+  initialMuted?: boolean;
+}
+```
+
+**既存UIとの対応表**:
+
+| 既存UI | 場所 | LaunchSessionSetting |
+|--------|------|----------------------|
+| MUTE トグル | ChatPanel | `initialMuted` |
+| AutoChat設定 | Modal | `autoChatConfig` |
+| AgentConfigSelector | FloatingToolbar | `agentConfig` |
+| Context Mode | StatusBar Menu | `sessionBehavior.contextMode` |
+| Talk Style | StatusBar Menu | `sessionBehavior.talkStyle` |
+| Execution Strategy | StatusBar Menu | `sessionBehavior.executionStrategy` |
+| Conversation Mode | StatusBar Menu | `sessionBehavior.conversationMode` |
+| Dialogue Preset | StatusBar Menu | `sessionBehavior.dialoguePresetId` |
+| Persona選択 | StatusBar Menu | `activePersonaIds` |
+
+#### 汎用Launcherとの違い
+
+| 汎用Launcher | Orcs Launcher + LaunchSessionSetting |
+|--------------|--------------------------------------|
+| Snippet実行 | **Session起動 + Agent指定** |
+| テキスト置換 | **Workspace連携 + ファイル添付** |
+| 単発コマンド | **SessionPresetによる文脈継続** |
+| 手動設定必須 | **ORCSの既存設定をそのまま活用** |
+| 設定項目なし | **20+の設定を1プリセットに統合** |
+
+### 2. SupportAgent Direct Execution（SlashCommand拡張）
+
+現状のSlashCommandはMultiAgent Session前提だが、単純なタスクには重すぎる。
+SupportAgentを直接呼び出すSlashCommandカテゴリを追加する。
+
+#### 背景：現状の課題
+
+```
+現状: SlashCommand → Session起動 → Persona選択 → Agent実行 → 結果
+提案: SlashCommand → SupportAgent直接実行 → 結果
+```
+
+MultiAgent不要なタスク（サマリ、翻訳、フォーマット変換等）に最適。
+
+#### SupportAgentConfig（既存の設定を活用）
+
+```typescript
+// types/support_agent_config.ts
+export interface SupportAgentConfig {
+  /** AI Backend */
+  backend: 'gemini_api' | 'claude_api' | 'open_ai_api';
+  /** Model名 */
+  modelName?: string;
+  /** Gemini Thinking Level */
+  geminiThinkingLevel?: 'LOW' | 'MEDIUM' | 'HIGH';
+  /** Google Search有効化 */
+  geminiGoogleSearch?: boolean;
+
+  // === 出力設定 ===
+  /** Workspaceにも保存するか（Sessionは常に作成） */
+  saveToWorkspace?: boolean;
+  /** Workspace出力時のファイル名テンプレート */
+  outputFilename?: string;  // e.g., "{{ command }}_{{ timestamp }}.md"
+  /** 出力先Workspace ID（未指定でcurrent） */
+  outputWorkspaceId?: string;
+}
+```
+
+**出力の仕組み**:
+
+- **Session**: 常に作成（既存のReq/Res保存の仕組みを活用）
+- **Preview**: Popoverで即座に結果確認（必須機能）
+- **発話単位アクション**: ClipboardCopy / Workspace保存をPopoverから実行可能
+
+#### SlashCommand拡張：executionMode
+
+```typescript
+// types/slash_command.ts（拡張）
+export interface SlashCommand {
+  name: string;
+  description: string;
+  template: string;
+
+  // === 新規追加 ===
+  /** 実行モード */
+  executionMode: 'session' | 'support_agent';
+
+  /** SupportAgent設定（executionMode: 'support_agent'時のみ） */
+  supportAgentConfig?: SupportAgentConfig;
+
+  /** 既存SupportAgent機能を使う場合 */
+  supportAgentType?: 'summary' | 'action_plan' | 'expertise' | 'concept_issue' | 'custom';
+}
+```
+
+#### 使用例
+
+```typescript
+// /summarize コマンド - Session不要、直接SupportAgentで実行
+const summarizeCommand: SlashCommand = {
+  name: 'summarize',
+  description: 'Summarize the current session',
+  template: '{{ session_content }}',
+  executionMode: 'support_agent',
+  supportAgentType: 'summary',
+  supportAgentConfig: {
+    backend: 'gemini_api',
+    modelName: 'gemini-2.0-flash',
+    geminiThinkingLevel: 'LOW',
+  },
+};
+
+// /translate コマンド - カスタムSupportAgent実行
+const translateCommand: SlashCommand = {
+  name: 'translate',
+  description: 'Translate text to specified language',
+  template: 'Translate the following to {{ target_lang }}:\n\n{{ content }}',
+  executionMode: 'support_agent',
+  supportAgentType: 'custom',
+  supportAgentConfig: {
+    backend: 'claude_api',
+    modelName: 'claude-sonnet-4-20250514',
+  },
+};
+
+// /review コマンド - 従来通りMultiAgent Session
+const reviewCommand: SlashCommand = {
+  name: 'review',
+  description: 'Code review with multiple agents',
+  template: 'Review this code:\n\n{{ file_content }}',
+  executionMode: 'session',  // 従来のSession起動
+};
+```
+
+#### Launcherとの統合
+
+```typescript
+// LaunchSessionSettingの拡張
+export interface LaunchSessionSetting {
+  // ... 既存フィールド ...
+
+  // === SupportAgent Direct Mode ===
+  /** 実行モード（session or support_agent） */
+  executionMode: 'session' | 'support_agent';
+
+  /** SupportAgent設定（executionMode: 'support_agent'時） */
+  supportAgentConfig?: SupportAgentConfig;
+}
+```
+
+これにより、Launcherから：
+- **Session Mode**: 従来通りMultiAgent Session起動
+- **SupportAgent Mode**: 軽量・高速なSupportAgent直接実行
+
+を選択できる。
+
+### 3. IconBar Component
+
+akatsuki ai-agent-uiの設計思想を参考に：
+
+```typescript
+// types/quick_action.ts（拡張）
+export interface LauncherSlot extends QuickActionSlot {
+  /** LaunchSessionSettingへの参照 */
+  launchSettingId: string;
+  /** ドロップ対応のMIMEタイプ */
+  acceptMimeTypes?: string[];
+  /** ドロップ時の引数マッピング */
+  dropArgumentMapping?: 'file_path' | 'file_content' | 'custom';
+}
+
+export interface LauncherConfig {
+  slots: LauncherSlot[];
+  maxVisibleSlots: number;
+  /** 表示モード */
+  displayMode: 'floating' | 'menu_bar' | 'both';
+  /** グローバルショートカット */
+  globalShortcut?: string;
+  /** 自動非表示（秒、0で無効） */
+  autoHideSeconds: number;
+}
+```
+
+### 2. Drop Zone & File Handling
+
+```typescript
+interface DropResult {
+  files: FileInfo[];
+  targetSlot: LauncherSlot;
+}
+
+interface FileInfo {
+  path: string;
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
+// ファイルドロップ時の処理フロー
+async function handleFileDrop(result: DropResult): Promise<void> {
+  const { files, targetSlot } = result;
+
+  // 1. SlashCommandの引数としてファイルを設定
+  const args = files.map(f => f.path).join(' ');
+
+  // 2. コマンド実行
+  const execution = await executeSlashCommand(targetSlot.commandName, args);
+
+  // 3. 結果をポップオーバーで表示
+  showResultPopover(execution.result);
+
+  // 4. 履歴に追加
+  addToHistory(execution);
+}
+```
+
+### 3. Result Popover
+
+```typescript
+interface ExecutionResult {
+  id: string;
+  timestamp: Date;
+  slotId: string;
+  commandName: string;
+  input: {
+    files?: FileInfo[];
+    text?: string;
+  };
+  output: {
+    text: string;
+    tokens?: number;
+    duration?: number;
+  };
+  status: 'success' | 'error' | 'cancelled';
+}
+```
+
+### 4. History Management
+
+akatsukiのuseAIUndoを参考に：
+
+```typescript
+interface HistoryEntry {
+  id: string;
+  timestamp: Date;
+  action: 'execute' | 'undo' | 'redo';
+  execution: ExecutionResult;
+}
+
+function useHistory(maxEntries: number = 50) {
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [cursor, setCursor] = useState<number>(-1);
+
+  return {
+    history,
+    canUndo: cursor > 0,
+    canRedo: cursor < history.length - 1,
+    undo: () => { /* ... */ },
+    redo: () => { /* ... */ },
+    addEntry: (entry: HistoryEntry) => { /* ... */ },
+  };
+}
+```
+
+### 5. Tauri Configuration
+
+```rust
+// tauri.conf.json 相当の設定
+{
+  "windows": [
+    {
+      "label": "launcher",
+      "title": "Orcs Launcher",
+      "width": 400,
+      "height": 60,
+      "resizable": false,
+      "decorations": false,
+      "transparent": true,
+      "alwaysOnTop": true,
+      "visible": false,  // 初期非表示
+      "skipTaskbar": true
+    }
+  ],
+  "systemTray": {
+    "iconPath": "icons/tray.png",
+    "iconAsTemplate": true
+  },
+  "plugins": {
+    "global-shortcut": {}
+  }
+}
+```
+
+**位置保存**: Launcherウィンドウの位置をローカルストレージに保存し、次回起動時に復元する。
+
+### 6. Global Shortcut Implementation
+
+```rust
+// src-tauri/src/global_shortcut.rs
+use tauri_plugin_global_shortcut::{GlobalShortcut, Shortcut};
+
+pub fn setup_shortcuts(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let shortcut = Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::KeyO);
+
+    app.global_shortcut().register(shortcut, |app, _| {
+        if let Some(window) = app.get_webview_window("launcher") {
+            if window.is_visible().unwrap_or(false) {
+                let _ = window.hide();
+            } else {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }
+    })?;
+
+    Ok(())
+}
+```
+
+## Implementation Phases
+
+### Phase 1: Foundation
+- [ ] Launcher用のTauriウィンドウ設定
+- [ ] System Tray実装
+- [ ] グローバルショートカット実装
+- [ ] 基本IconBar UI
+
+### Phase 2: Core Features
+- [ ] QuickAction実行（既存連携）
+- [ ] ファイルDrag & Drop
+- [ ] 結果ポップオーバー
+- [ ] 基本的なエラーハンドリング
+
+### Phase 3: Enhanced UX
+- [ ] 履歴表示・管理
+- [ ] 設定パネル
+- [ ] 本体Session連携（Reveal機能）
+- [ ] 自動非表示
+
+### Phase 4: Polish
+- [ ] アニメーション
+- [ ] テーマ対応
+- [ ] パフォーマンス最適化
+- [ ] ドキュメント整備
+
+## Reference: akatsuki ai-agent-ui
+
+> GitHub: https://github.com/ynishi/akatsuki/tree/main/packages/ai-agent-ui
+
+### 参考にする設計要素
+
+| 要素 | akatsuki | Orcs Launcher への適用 |
+|------|----------|------------------------|
+| **ヘッドレスアーキテクチャ** | ロジック/UI分離 | hooks/でロジック分離 |
+| **AIAction** | generate/refine/chat | SlashCommand type連携 |
+| **AIIconSet** | 💫🖌️←🗒️🏷️💬 | SlashCommandアイコン |
+| **useAIUndo** | 履歴管理 | useHistory |
+| **TokenUsage** | トークン追跡 | 結果に含める |
+| **AIRegister context** | scope/type/maxLength | LauncherSlot設定 |
+
+### akatsukiの型定義（参考）
+
+```typescript
+// akatsukiより抜粋・参考
+type AIAction = 'generate' | 'refine' | 'chat';
+type AIButtonId = 'generate' | 'refine' | 'undo' | 'direction' | 'model' | 'command' | 'history' | 'token' | 'close';
+type AIIconSetPosition = 'top' | 'bottom' | 'left' | 'right';
+type AIModelType = 'fast' | 'think' | 'vision';
+
+interface AIHistoryEntry {
+  id: string;
+  timestamp: Date;
+  action: AIAction;
+  value: string;
+  context: AIAgentContext;
+}
+```
+
+## Success Metrics
+
+- Launcherからの実行完了までの時間 < 2秒
+- ファイルD&D → 結果表示までの体感レイテンシ
+- 本体Orcsを開かずに完結するタスクの割合
+
+## Appendix
+
+### A. 類似プロダクト比較
+
+| プロダクト | カテゴリ | 特徴 |
+|-----------|----------|------|
+| Raycast | Launcher | 豊富な拡張機能、AI統合 |
+| Alfred | Launcher | ワークフロー、スニペット |
+| Spotlight | OS Built-in | 検索特化 |
+| Cursor | Embedded AI | エディタ統合 |
+| ChatGPT Desktop | Chat UI | 会話ベース |
+| **Orcs Launcher** | Task-Direct AI | ファイル→処理→結果 |
+
+### B. Tauri Plugins Required
+
+- `tauri-plugin-global-shortcut` - グローバルショートカット
+- `tauri-plugin-shell` - シェルコマンド実行（既存）
+- ファイルドロップはTauri標準機能
+
+---
+
+*Created: 2026-01-08*
+*Status: Draft*
+*Author: AI-assisted design*

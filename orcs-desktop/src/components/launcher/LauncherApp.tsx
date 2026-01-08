@@ -13,12 +13,15 @@ import {
   IconExternalLink,
   IconSettings,
   IconWand,
+  IconPlus,
 } from '@tabler/icons-react';
 import { getCurrentWindow, LogicalPosition, LogicalSize, currentMonitor } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
 import type { SlashCommand, ExpandedSlashCommand, ExecutionMode } from '../../types/slash_command';
 import type { LauncherSlot } from '../../types/launcher';
 import { useLauncherConfig } from '../../hooks/useLauncherConfig';
+import { InlineSettings } from './settings/InlineSettings';
+import { SlotEditModal } from './settings/SlotEditModal';
 
 interface ExecutionResult {
   content: string;
@@ -49,7 +52,15 @@ interface ResolvedSlot {
 }
 
 export function LauncherApp() {
-  const { visibleSlots, isLoading: isConfigLoading } = useLauncherConfig();
+  const {
+    config,
+    visibleSlots,
+    isLoading: isConfigLoading,
+    updateSlot,
+    removeSlot,
+    addSlot,
+    reorderSlots,
+  } = useLauncherConfig();
   const [isDragging, setIsDragging] = useState(false);
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
   const [resolvedSlots, setResolvedSlots] = useState<ResolvedSlot[]>([]);
@@ -59,6 +70,12 @@ export function LauncherApp() {
   const [expandDirection, setExpandDirection] = useState<'up' | 'down'>('up');
   const expandDirectionRef = useRef<'up' | 'down'>('up');
   const isFirstRender = useRef(true);
+
+  // Settings state
+  const [showSettings, setShowSettings] = useState(false);
+  const [showSlotModal, setShowSlotModal] = useState(false);
+  const [editingSlot, setEditingSlot] = useState<LauncherSlot | null>(null);
+  const [slashCommands, setSlashCommands] = useState<SlashCommand[]>([]);
 
   // Set full-height styles and enable macOS rounded corners
   useEffect(() => {
@@ -130,6 +147,67 @@ export function LauncherApp() {
 
     resolveSlots();
   }, [visibleSlots]);
+
+  // Load all slash commands (for settings modal)
+  useEffect(() => {
+    const loadCommands = async () => {
+      try {
+        const commands = await invoke<SlashCommand[]>('list_slash_commands');
+        setSlashCommands(commands);
+      } catch (e) {
+        console.warn('[Launcher] Failed to load slash commands:', e);
+      }
+    };
+    loadCommands();
+  }, []);
+
+  // Settings handlers
+  const handleOpenSettings = useCallback(() => {
+    setShowSettings(true);
+    setIsExpanded(true);
+  }, []);
+
+  const handleCloseSettings = useCallback(() => {
+    setShowSettings(false);
+  }, []);
+
+  const handleAddSlot = useCallback(() => {
+    setEditingSlot(null);
+    setShowSlotModal(true);
+  }, []);
+
+  const handleEditSlot = useCallback((slot: LauncherSlot) => {
+    setEditingSlot(slot);
+    setShowSlotModal(true);
+  }, []);
+
+  const handleSaveSlot = useCallback(async (slot: LauncherSlot) => {
+    try {
+      if (editingSlot) {
+        await updateSlot(slot);
+      } else {
+        await addSlot(slot);
+      }
+    } catch (e) {
+      console.error('[Launcher] Failed to save slot:', e);
+    }
+  }, [editingSlot, updateSlot, addSlot]);
+
+  const handleRemoveSlot = useCallback(async (slotId: string) => {
+    try {
+      await removeSlot(slotId);
+    } catch (e) {
+      console.error('[Launcher] Failed to remove slot:', e);
+    }
+  }, [removeSlot]);
+
+  const handleReorderSlots = useCallback(async (fromIndex: number, toIndex: number) => {
+    try {
+      await reorderSlots(fromIndex, toIndex);
+    } catch (e) {
+      console.error('[Launcher] Failed to reorder slots:', e);
+    }
+  }, [reorderSlots]);
 
   // Resize window when expanded state changes (skip first render)
   useEffect(() => {
@@ -378,7 +456,20 @@ export function LauncherApp() {
       }}
     >
       {/* Result Area above IconBar when expanding UP */}
-      {isExpanded && expandDirection === 'up' && <ResultArea />}
+      {isExpanded && expandDirection === 'up' && !showSettings && <ResultArea />}
+
+      {/* Inline Settings (above IconBar when expanding UP) */}
+      {isExpanded && expandDirection === 'up' && showSettings && (
+        <InlineSettings
+          slots={config.slots}
+          slashCommands={slashCommands}
+          onClose={handleCloseSettings}
+          onAddSlot={handleAddSlot}
+          onEditSlot={handleEditSlot}
+          onRemoveSlot={handleRemoveSlot}
+          onReorderSlots={handleReorderSlots}
+        />
+      )}
 
       {/* Icon Bar (always visible) */}
       <Box
@@ -405,7 +496,15 @@ export function LauncherApp() {
 
           {isConfigLoading ? (
             <Loader size="sm" />
+          ) : resolvedSlots.length === 0 ? (
+            /* Empty state - show add button */
+            <Tooltip label="Add a slot" position="bottom">
+              <ActionIcon size="lg" variant="light" color="blue" onClick={handleAddSlot}>
+                <IconPlus size={20} />
+              </ActionIcon>
+            </Tooltip>
           ) : (
+            /* Slot buttons */
             resolvedSlots.map((resolved) => (
               <Tooltip key={resolved.slot.slotId} label={resolved.name} position="bottom">
                 <ActionIcon
@@ -426,6 +525,18 @@ export function LauncherApp() {
               </Tooltip>
             ))
           )}
+
+          {/* Settings button */}
+          <Tooltip label="Settings" position="bottom">
+            <ActionIcon
+              size="lg"
+              variant={showSettings ? 'filled' : 'subtle'}
+              color={showSettings ? 'blue' : 'gray'}
+              onClick={handleOpenSettings}
+            >
+              <IconSettings size={20} />
+            </ActionIcon>
+          </Tooltip>
         </Group>
 
         {isDragging && (
@@ -445,7 +556,30 @@ export function LauncherApp() {
       </Box>
 
       {/* Result Area below IconBar when expanding DOWN */}
-      {isExpanded && expandDirection === 'down' && <ResultArea />}
+      {isExpanded && expandDirection === 'down' && !showSettings && <ResultArea />}
+
+      {/* Inline Settings (below IconBar when expanding DOWN) */}
+      {isExpanded && expandDirection === 'down' && showSettings && (
+        <InlineSettings
+          slots={config.slots}
+          slashCommands={slashCommands}
+          onClose={handleCloseSettings}
+          onAddSlot={handleAddSlot}
+          onEditSlot={handleEditSlot}
+          onRemoveSlot={handleRemoveSlot}
+          onReorderSlots={handleReorderSlots}
+        />
+      )}
+
+      {/* Slot Edit Modal */}
+      <SlotEditModal
+        opened={showSlotModal}
+        slot={editingSlot}
+        slashCommands={slashCommands}
+        existingSlotIds={config.slots.map((s) => s.slotId)}
+        onClose={() => setShowSlotModal(false)}
+        onSave={handleSaveSlot}
+      />
     </Paper>
   );
 }

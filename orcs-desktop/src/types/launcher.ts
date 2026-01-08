@@ -106,16 +106,7 @@ export function createLauncherSlot(
  */
 export function createDefaultLauncherConfig(): LauncherConfig {
   return {
-    slots: [
-      createLauncherSlot('1', 'review', { icon: '🔍' }),
-      createLauncherSlot('2', 'summarize', {
-        icon: '📝',
-        startSessionSettingId: 'setting-quick-summary',
-      }),
-      createLauncherSlot('3', 'translate', { icon: '🌐' }),
-      createLauncherSlot('4', 'chat', { icon: '💬' }),
-      createLauncherSlot('5', 'clipboard', { icon: '📋' }),
-    ],
+    slots: [],
     maxVisibleSlots: 5,
     displayMode: 'floating',
     globalShortcut: 'Cmd+Shift+O',

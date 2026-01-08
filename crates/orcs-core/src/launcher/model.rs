@@ -255,16 +255,9 @@ impl LauncherConfig {
 }
 
 /// Create default slots for a fresh installation.
+/// Returns empty vec - users configure slots via settings UI.
 fn create_default_slots() -> Vec<LauncherSlot> {
-    vec![
-        LauncherSlot::new("1", "review").with_icon("🔍"),
-        LauncherSlot::new("2", "summarize")
-            .with_icon("📝")
-            .with_setting("setting-quick-summary"),
-        LauncherSlot::new("3", "translate").with_icon("🌐"),
-        LauncherSlot::new("4", "chat").with_icon("💬"),
-        LauncherSlot::new("5", "clipboard").with_icon("📋"),
-    ]
+    Vec::new()
 }
 
 #[cfg(test)]
@@ -301,7 +294,7 @@ mod tests {
     fn test_launcher_config_default() {
         let config = LauncherConfig::default();
         assert_eq!(config.max_visible_slots, 5);
-        assert_eq!(config.slots.len(), 5);
+        assert_eq!(config.slots.len(), 0); // Empty by default - users configure via settings UI
         assert_eq!(config.display_mode, LauncherDisplayMode::Floating);
     }
 
@@ -331,7 +324,13 @@ mod tests {
 
     #[test]
     fn test_visible_slots() {
-        let mut config = LauncherConfig::default();
+        let mut config = LauncherConfig::new();
+        // Add some test slots
+        config.set_slot(LauncherSlot::new("1", "cmd1"));
+        config.set_slot(LauncherSlot::new("2", "cmd2"));
+        config.set_slot(LauncherSlot::new("3", "cmd3"));
+        config.set_slot(LauncherSlot::new("4", "cmd4"));
+        config.set_slot(LauncherSlot::new("5", "cmd5"));
         config.max_visible_slots = 3;
 
         let visible = config.visible_slots();

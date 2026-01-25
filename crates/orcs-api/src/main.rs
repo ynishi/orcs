@@ -26,10 +26,12 @@
 //! - `GET /api/workspaces/:id` - Get workspace
 //! - `GET /api/personas` - List personas
 //! - `GET /api/personas/:id` - Get persona
+//! - `WS /api/ws/dialogue/:session_id` - Real-time dialogue streaming
 
 pub mod auth;
 pub mod error;
 pub mod routes;
+pub mod ws;
 
 use std::sync::Arc;
 
@@ -45,12 +47,15 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 use auth::{AuthUser, JwtConfig, JwtState};
+use ws::EventBus;
 
 /// Application state
 #[derive(Clone)]
 pub struct AppState {
     /// JWT configuration for token validation
     pub jwt: JwtState,
+    /// Event bus for WebSocket pub/sub
+    pub event_bus: EventBus,
     // TODO: Add repositories and services
     // pub session_repository: Arc<dyn SessionRepository>,
     // pub persona_repository: Arc<dyn PersonaRepository>,
@@ -79,6 +84,7 @@ async fn version() -> impl IntoResponse {
             "sessions": "/api/sessions",
             "workspaces": "/api/workspaces",
             "personas": "/api/personas",
+            "websocket": "/api/ws/dialogue/:session_id"
         }
     }))
 }
@@ -106,6 +112,8 @@ fn protected_api_router() -> Router<AppState> {
         .nest("/sessions", routes::sessions::router())
         .nest("/workspaces", routes::workspaces::router())
         .nest("/personas", routes::personas::router())
+        // WebSocket endpoint
+        .route("/ws/dialogue/:session_id", get(ws::ws_dialogue_handler))
 }
 
 /// Build the complete application router
@@ -138,6 +146,7 @@ async fn main(
     // Build application state
     let state = AppState {
         jwt: JwtState(Arc::new(jwt_config)),
+        event_bus: EventBus::new(),
     };
 
     // CORS configuration
@@ -172,6 +181,7 @@ mod tests {
         let jwt_config = JwtConfig::new("secret", "test");
         let state = AppState {
             jwt: JwtState(Arc::new(jwt_config)),
+            event_bus: EventBus::new(),
         };
         let _cloned = state.clone();
     }

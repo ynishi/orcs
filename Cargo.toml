@@ -5,7 +5,10 @@ members = [
     "crates/orcs-core",
     "crates/orcs-execution",
     "orcs-desktop/src-tauri",
-    "crates/orcs-infrastructure", "crates/orcs-application", "crates/orcs-cli",
+    "crates/orcs-infrastructure",
+    "crates/orcs-application",
+    "crates/orcs-cli",
+    "crates/orcs-api",
 ]
 
 [workspace.package]

@@ -32,6 +32,7 @@ tracing = "0.1"
 
 # Utils
 chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
 
 # ORCS crates
 orcs-core = { path = "../orcs-core" }

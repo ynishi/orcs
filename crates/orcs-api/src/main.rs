@@ -10,13 +10,26 @@
 //!
 //! ## Endpoints
 //!
-//! - `GET /health` - Health check (public)
-//! - `GET /version` - API version (public)
-//! - `GET /api/me` - Current user info (protected)
-//! - `GET /api/sessions` - List sessions (protected)
-//! - `WS /api/ws/dialogue/:session_id` - Real-time dialogue (protected)
+//! ### Public
+//! - `GET /health` - Health check
+//! - `GET /version` - API version
+//!
+//! ### Protected (requires JWT)
+//! - `GET /api/me` - Current user info
+//! - `GET /api/sessions` - List sessions
+//! - `POST /api/sessions` - Create session
+//! - `GET /api/sessions/:id` - Get session
+//! - `DELETE /api/sessions/:id` - Delete session
+//! - `POST /api/sessions/:id/input` - Send input
+//! - `GET /api/workspaces` - List workspaces
+//! - `POST /api/workspaces` - Create workspace
+//! - `GET /api/workspaces/:id` - Get workspace
+//! - `GET /api/personas` - List personas
+//! - `GET /api/personas/:id` - Get persona
 
 pub mod auth;
+pub mod error;
+pub mod routes;
 
 use std::sync::Arc;
 
@@ -38,9 +51,13 @@ use auth::{AuthUser, JwtConfig, JwtState};
 pub struct AppState {
     /// JWT configuration for token validation
     pub jwt: JwtState,
+    // TODO: Add repositories and services
+    // pub session_repository: Arc<dyn SessionRepository>,
+    // pub persona_repository: Arc<dyn PersonaRepository>,
+    // pub workspace_repository: Arc<dyn WorkspaceRepository>,
 }
 
-// Implement FromRequestParts for JwtState via AppState
+// Implement FromRef for JwtState extraction
 impl axum::extract::FromRef<AppState> for JwtState {
     fn from_ref(state: &AppState) -> Self {
         state.jwt.clone()
@@ -57,7 +74,12 @@ async fn version() -> impl IntoResponse {
     Json(json!({
         "name": "orcs-api",
         "version": env!("CARGO_PKG_VERSION"),
-        "status": "ok"
+        "status": "ok",
+        "endpoints": {
+            "sessions": "/api/sessions",
+            "workspaces": "/api/workspaces",
+            "personas": "/api/personas",
+        }
     }))
 }
 
@@ -78,20 +100,19 @@ fn public_router() -> Router<AppState> {
 }
 
 /// Build the protected API router (auth required)
-fn api_router() -> Router<AppState> {
+fn protected_api_router() -> Router<AppState> {
     Router::new()
         .route("/me", get(me))
-    // TODO: Add more protected routes
-    // .nest("/sessions", sessions::router())
-    // .nest("/workspaces", workspaces::router())
-    // .nest("/personas", personas::router())
+        .nest("/sessions", routes::sessions::router())
+        .nest("/workspaces", routes::workspaces::router())
+        .nest("/personas", routes::personas::router())
 }
 
 /// Build the complete application router
 fn app_router(state: AppState) -> Router {
     Router::new()
         .merge(public_router())
-        .nest("/api", api_router())
+        .nest("/api", protected_api_router())
         .with_state(state)
 }
 
@@ -99,6 +120,9 @@ fn app_router(state: AppState) -> Router {
 async fn main(
     #[shuttle_runtime::Secrets] secrets: shuttle_runtime::SecretStore,
 ) -> ShuttleAxum {
+    // Initialize tracing
+    tracing::info!("Starting ORCS API server...");
+
     // Load JWT configuration from secrets
     let jwt_secret = secrets
         .get("SUPABASE_JWT_SECRET")
@@ -106,6 +130,8 @@ async fn main(
     let project_ref = secrets
         .get("SUPABASE_PROJECT_REF")
         .unwrap_or_else(|| "localhost".to_string());
+
+    tracing::info!("Configured for Supabase project: {}", project_ref);
 
     let jwt_config = JwtConfig::new(jwt_secret, project_ref);
 
@@ -125,6 +151,8 @@ async fn main(
         .layer(cors)
         .layer(TraceLayer::new_for_http());
 
+    tracing::info!("ORCS API server ready");
+
     Ok(app.into())
 }
 
@@ -137,5 +165,14 @@ mod tests {
         let config = JwtConfig::new("secret", "my-project");
         assert_eq!(config.audience, "authenticated");
         assert_eq!(config.issuer, "https://my-project.supabase.co/auth/v1");
+    }
+
+    #[test]
+    fn test_app_state_clone() {
+        let jwt_config = JwtConfig::new("secret", "test");
+        let state = AppState {
+            jwt: JwtState(Arc::new(jwt_config)),
+        };
+        let _cloned = state.clone();
     }
 }

@@ -2713,6 +2713,7 @@ function App() {
             return (
               <Tabs
                 value={activeTabId}
+                keepMounted={false}
                 onChange={async (value) => {
                   if (!value) return;
 

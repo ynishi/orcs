@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Stack, Text, ActionIcon, Group, Tooltip, Switch, ScrollArea, Box, Center } from '@mantine/core';
+import { Stack, Text, ActionIcon, Group, Tooltip, Switch, ScrollArea, Center } from '@mantine/core';
 import { IconPlus, IconFolder, IconTerminal, IconClipboard, IconSearch } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
 import { openPath } from '@tauri-apps/plugin-opener';
@@ -21,6 +21,7 @@ export function WorkspacePanel({ onAttachFile, includeInPrompt, onToggleIncludeI
   const { workspace, files, toggleFileArchive, toggleFileDefaultAttachment, allWorkspaces } = useWorkspace();
   const [copyModalOpen, setCopyModalOpen] = useState(false);
   const [fileToCopy, setFileToCopy] = useState<UploadedFile | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
 
   // Phase 4: No need to manually refresh - event-driven via workspace:update
   // onRefresh prop kept for backward compatibility but not used
@@ -365,89 +366,90 @@ export function WorkspacePanel({ onAttachFile, includeInPrompt, onToggleIncludeI
 
   // Phase 4: No loading/error states - workspace data comes from event-driven store
 
+  // 共通ヘッダー（ファイル有無で共通化）
+  const renderHeader = () => (
+    <Stack gap={4} px="sm">
+      <Group gap={2} justify="flex-start" wrap="nowrap">
+        <Tooltip label="Open workspace folder" withArrow>
+            <ActionIcon
+              size="xs"
+              onClick={() => { void handleOpenWorkspaceDir(); }}
+              variant="subtle"
+              color="gray"
+              aria-label="Open folder"
+            >
+              <IconFolder size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Open terminal in workspace" withArrow>
+            <ActionIcon
+              size="xs"
+              onClick={() => { void handleOpenTerminal(); }}
+              variant="subtle"
+              color="gray"
+              aria-label="Open terminal"
+            >
+              <IconTerminal size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Paste from clipboard as file" withArrow>
+            <ActionIcon
+              size="xs"
+              onClick={() => { void handlePasteFromClipboard(); }}
+              variant="subtle"
+              color="teal"
+              aria-label="Paste from clipboard"
+            >
+              <IconClipboard size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Investigate workspace" withArrow>
+            <ActionIcon
+              size="xs"
+              onClick={() => { void handleInvestigateWorkspace(); }}
+              variant="subtle"
+              color="indigo"
+              aria-label="Investigate workspace"
+            >
+              <IconSearch size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <ActionIcon
+            size="xs"
+            component="label"
+            variant="subtle"
+            color="blue"
+            aria-label="Upload file"
+          >
+            <IconPlus size={16} />
+            <input type="file" multiple hidden onChange={handleFileSelect} />
+          </ActionIcon>
+        </Group>
+      <Text size="sm" fw={500}>
+        Files ({files.length})
+      </Text>
+      <Tooltip label="Include workspace file list in AI prompts" withArrow>
+        <Switch
+          size="xs"
+          label="Include in prompt"
+          checked={includeInPrompt || false}
+          onChange={(e) => onToggleIncludeInPrompt?.(e.currentTarget.checked)}
+        />
+      </Tooltip>
+      <Switch
+        size="xs"
+        label="Show Archived"
+        checked={showArchived}
+        onChange={(e) => setShowArchived(e.currentTarget.checked)}
+      />
+    </Stack>
+  );
+
   // No files state
   if (files.length === 0) {
     return (
       <Stack gap="xs" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        {/* ヘッダー */}
-        <Stack gap={4} px="sm">
-          <Group gap={4} justify="flex-start">
-            <Tooltip label="Open workspace folder" withArrow>
-              <ActionIcon
-                onClick={() => {
-                  void handleOpenWorkspaceDir();
-                }}
-                variant="subtle"
-                color="gray"
-                aria-label="Open folder"
-              >
-                <IconFolder size={18} />
-              </ActionIcon>
-            </Tooltip>
-            <Tooltip label="Open terminal in workspace" withArrow>
-              <ActionIcon
-                onClick={() => {
-                  void handleOpenTerminal();
-                }}
-                variant="subtle"
-                color="gray"
-                aria-label="Open terminal"
-              >
-                <IconTerminal size={18} />
-              </ActionIcon>
-            </Tooltip>
-            <Tooltip label="Paste from clipboard as file" withArrow>
-              <ActionIcon
-                onClick={() => {
-                  void handlePasteFromClipboard();
-                }}
-                variant="subtle"
-                color="teal"
-                aria-label="Paste from clipboard"
-              >
-                <IconClipboard size={18} />
-              </ActionIcon>
-            </Tooltip>
-            <Tooltip label="Investigate workspace" withArrow>
-              <ActionIcon
-                onClick={() => {
-                  void handleInvestigateWorkspace();
-                }}
-                variant="subtle"
-                color="indigo"
-                aria-label="Investigate workspace"
-              >
-                <IconSearch size={18} />
-              </ActionIcon>
-            </Tooltip>
-            <ActionIcon
-              component="label"
-              variant="subtle"
-              color="blue"
-              aria-label="Upload file"
-            >
-              <IconPlus size={16} />
-              <input type="file" multiple hidden onChange={handleFileSelect} />
-            </ActionIcon>
-          </Group>
-          <Text size="sm" fw={500}>
-            Workspace Files
-          </Text>
-        </Stack>
-
-        {/* Include in prompt toggle */}
-        <Box px="sm">
-          <Tooltip label="Include workspace file list in AI prompts" withArrow>
-            <Switch
-              size="xs"
-              label="Include in prompt"
-              checked={includeInPrompt || false}
-              onChange={(e) => onToggleIncludeInPrompt?.(e.currentTarget.checked)}
-            />
-          </Tooltip>
-        </Box>
-
-        {/* スクロールエリア */}
+        {renderHeader()}
         <ScrollArea style={{ flex: 1 }} px="sm">
           <Center p="xl">
             <Text size="sm" c="dimmed">
@@ -462,89 +464,24 @@ export function WorkspacePanel({ onAttachFile, includeInPrompt, onToggleIncludeI
   // Render the file list with real data
   return (
     <Stack gap="xs" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* ヘッダー */}
-      <Stack gap={4} px="sm">
-        <Group gap={4} justify="flex-start">
-          <Tooltip label="Open workspace folder" withArrow>
-            <ActionIcon
-              onClick={() => {
-                void handleOpenWorkspaceDir();
-              }}
-              variant="subtle"
-              color="gray"
-              aria-label="Open folder"
-            >
-              <IconFolder size={18} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label="Open terminal in workspace" withArrow>
-            <ActionIcon
-              onClick={() => {
-                void handleOpenTerminal();
-              }}
-              variant="subtle"
-              color="gray"
-              aria-label="Open terminal"
-            >
-              <IconTerminal size={18} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label="Paste from clipboard as file" withArrow>
-            <ActionIcon
-              onClick={() => {
-                void handlePasteFromClipboard();
-              }}
-              variant="subtle"
-              color="teal"
-              aria-label="Paste from clipboard"
-            >
-              <IconClipboard size={18} />
-            </ActionIcon>
-          </Tooltip>
-          <ActionIcon
-            component="label"
-            variant="subtle"
-            color="blue"
-            aria-label="Upload file"
-          >
-            <IconPlus size={16} />
-            <input type="file" multiple hidden onChange={handleFileSelect} />
-          </ActionIcon>
-        </Group>
-        <Text size="sm" fw={500}>
-          Workspace Files
-        </Text>
-      </Stack>
-
-      {/* Include in prompt toggle */}
-      <Box px="sm">
-        <Tooltip label="Include workspace file list in AI prompts" withArrow>
-          <Switch
-            size="xs"
-            label="Include in prompt"
-            checked={includeInPrompt || false}
-            onChange={(e) => onToggleIncludeInPrompt?.(e.currentTarget.checked)}
-          />
-        </Tooltip>
-      </Box>
+      {renderHeader()}
 
       {/* スクロールエリア */}
-      <ScrollArea style={{ flex: 1 }} px="sm">
-        <FileList
-          files={files}
-          onAttachToChat={handleAttachToChat}
-          onOpenFile={handleOpenFile}
-          onRenameFile={handleRenameFile}
-          onDeleteFile={handleDeleteFile}
-          onGoToSession={handleGoToSession}
-          onNewSessionWithFile={handleNewSessionWithFile}
-          onToggleArchive={toggleFileArchive}
-          onToggleFavorite={handleToggleFavorite}
-          onToggleDefaultAttachment={toggleFileDefaultAttachment}
-          onMoveSortOrder={handleMoveSortOrder}
-          onCopyToWorkspace={handleOpenCopyModal}
-        />
-      </ScrollArea>
+      <FileList
+        files={files}
+        onAttachToChat={handleAttachToChat}
+        onOpenFile={handleOpenFile}
+        onRenameFile={handleRenameFile}
+        onDeleteFile={handleDeleteFile}
+        onGoToSession={handleGoToSession}
+        onNewSessionWithFile={handleNewSessionWithFile}
+        onToggleArchive={toggleFileArchive}
+        onToggleFavorite={handleToggleFavorite}
+        onToggleDefaultAttachment={toggleFileDefaultAttachment}
+        onMoveSortOrder={handleMoveSortOrder}
+        onCopyToWorkspace={handleOpenCopyModal}
+        showArchived={showArchived}
+      />
 
       {/* Copy to Workspace Modal */}
       <CopyToWorkspaceModal

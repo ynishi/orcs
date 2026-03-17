@@ -1,5 +1,5 @@
 import { Stack, ScrollArea, Group, Text, Box, UnstyledButton, ActionIcon, Tooltip, TextInput, Switch, Badge, Menu } from '@mantine/core';
-import { IconDotsVertical, IconArrowUp, IconArrowDown, IconPencil, IconArchive, IconTrash, IconPlus, IconFileExport } from '@tabler/icons-react';
+import { IconDotsVertical, IconArrowUp, IconArrowDown, IconPencil, IconArchive, IconTrash, IconPlus, IconFileExport, IconStar } from '@tabler/icons-react';
 import { Session, getMessageCount, getLastActive, getAllMessages } from '../../types/session';
 import { Workspace } from '../../types/workspace';
 import { useState, useMemo } from 'react';
@@ -152,37 +152,26 @@ export function SessionList({
     }));
   };
 
-  // セッションレンダリング関数
+  // セッションレンダリング関数（ListItem型）
   const renderSession = (session: Session) => {
-    // 背景色の決定：選択中 > Archived > デフォルト
-    const getBackgroundColor = () => {
-      if (session.id === currentSessionId) return '#e7f5ff';
-      if (session.isArchived) return '#fafafa';
-      return 'white';
-    };
-
-    const getHeaderBackgroundColor = () => {
-      if (session.id === currentSessionId) return '#d0ebff';
-      if (session.isArchived) return '#f0f0f0';
-      return '#f8f9fa';
-    };
+    const isSelected = session.id === currentSessionId;
 
     return (
     <Box
       key={session.id}
+      className="session-list-item"
       style={{
-        borderRadius: '8px',
-        border: '1px solid var(--mantine-color-gray-3)',
-        backgroundColor: getBackgroundColor(),
-        transition: 'all 0.15s ease',
+        borderRadius: '4px',
+        backgroundColor: isSelected ? 'var(--mantine-color-blue-0)' : 'transparent',
+        transition: 'background-color 0.1s ease',
         cursor: 'pointer',
-        overflow: 'hidden',
-        opacity: session.isArchived ? 0.85 : 1,
+        opacity: session.isArchived ? 0.6 : 1,
+        borderLeft: isSelected ? '2px solid var(--mantine-color-blue-5)' : '2px solid transparent',
       }}
     >
       {editingSessionId === session.id ? (
         // 編集モード
-        <Box p="md">
+        <Box px="xs" py={4}>
           <TextInput
             size="xs"
             value={editingTitle}
@@ -200,172 +189,52 @@ export function SessionList({
           />
         </Box>
       ) : (
-        <>
-          {/* TOPメニュー行 */}
-          <Group
-            gap="xs"
-            px="md"
-            py="xs"
-            justify="flex-end"
-            style={{
-              backgroundColor: getHeaderBackgroundColor(),
-              borderBottom: '1px solid var(--mantine-color-gray-3)',
-            }}
+        <Tooltip
+          label={sessionPreviewCache[session.id] || 'Hover to preview...'}
+          withArrow
+          position="right"
+          multiline
+          w={220}
+          openDelay={400}
+        >
+          <UnstyledButton
+            onClick={() => onSessionSelect?.(session)}
+            onDoubleClick={(e) => handleStartEdit(session, e)}
+            onMouseEnter={() => handleSessionHover(session)}
+            style={{ width: '100%', textAlign: 'left' }}
           >
-            {/* Favoriteボタン */}
-            <Tooltip label={session.isFavorite ? "Remove from favorites" : "Add to favorites"} withArrow>
-              <ActionIcon
-                size="sm"
-                color={session.isFavorite ? "yellow" : "gray"}
-                variant="subtle"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleFavorite?.(session.id);
-                }}
-                style={{ flexShrink: 0 }}
-              >
-                {session.isFavorite ? "⭐" : "☆"}
-              </ActionIcon>
-            </Tooltip>
-
-            {/* Save to Workspaceボタン */}
-            {onSaveToWorkspace && (
-              <Tooltip label="Save to workspace files" withArrow>
-                <ActionIcon
-                  size="sm"
-                  color="gray"
-                  variant="subtle"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSaveToWorkspace(session);
-                  }}
-                  style={{ flexShrink: 0 }}
-                >
-                  <IconFileExport size={16} />
-                </ActionIcon>
-              </Tooltip>
-            )}
-
-            {/* メニュー */}
-            <Menu position="bottom-end" withinPortal>
-              <Menu.Target>
-                <ActionIcon
-                  size="sm"
-                  color="gray"
-                  variant="subtle"
-                  onClick={(e) => e.stopPropagation()}
-                  style={{ flexShrink: 0 }}
-                >
-                  <IconDotsVertical size={16} />
-                </ActionIcon>
-              </Menu.Target>
-
-              <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-                {/* UP/DOWN（Favoriteが2個以上ある場合のみ表示） */}
-                {session.isFavorite && onMoveSortOrder && favoriteSessionsCount >= 2 && (
-                  <>
-                    <Menu.Item
-                      leftSection={<IconArrowUp size={14} />}
-                      onClick={() => onMoveSortOrder(session.id, 'up')}
-                    >
-                      Move Up
-                    </Menu.Item>
-                    <Menu.Item
-                      leftSection={<IconArrowDown size={14} />}
-                      onClick={() => onMoveSortOrder(session.id, 'down')}
-                    >
-                      Move Down
-                    </Menu.Item>
-                    <Menu.Divider />
-                  </>
+            <Group gap={6} px="xs" py={6} wrap="nowrap" align="flex-start">
+              {/* 左: Favoriteアイコン or スペーサー */}
+              <Box style={{ flexShrink: 0, width: 16, display: 'flex', alignItems: 'center', paddingTop: 2 }}>
+                {session.isFavorite && (
+                  <IconStar size={14} fill="var(--mantine-color-yellow-5)" color="var(--mantine-color-yellow-5)" />
                 )}
+              </Box>
 
-                {/* Save to workspace files */}
-                {onSaveToWorkspace && (
-                  <Menu.Item
-                    leftSection={<IconFileExport size={14} />}
-                    onClick={() => onSaveToWorkspace(session)}
-                  >
-                    Save to workspace files
-                  </Menu.Item>
-                )}
-
-                {/* Rename */}
-                <Menu.Item
-                  leftSection={<IconPencil size={14} />}
-                  onClick={() => {
-                    setEditingSessionId(session.id);
-                    setEditingTitle(session.title);
-                  }}
-                >
-                  Rename
-                </Menu.Item>
-
-                {/* Archive/Unarchive */}
-                <Menu.Item
-                  leftSection={<IconArchive size={14} />}
-                  onClick={() => onToggleArchive?.(session.id)}
-                >
-                  {session.isArchived ? 'Unarchive' : 'Archive'}
-                </Menu.Item>
-
-                <Menu.Divider />
-
-                {/* Delete */}
-                <Menu.Item
-                  leftSection={<IconTrash size={14} />}
-                  color="red"
-                  onClick={() => onSessionDelete?.(session.id)}
-                >
-                  Delete
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          </Group>
-
-          {/* コンテンツエリア */}
-          <Tooltip
-            label={sessionPreviewCache[session.id] || 'Hover to preview...'}
-            withArrow
-            position="right"
-            multiline
-            w={220}
-          >
-            <UnstyledButton
-              onClick={() => onSessionSelect?.(session)}
-              onDoubleClick={(e) => handleStartEdit(session, e)}
-              onMouseEnter={() => handleSessionHover(session)}
-              style={{ width: '100%', textAlign: 'left' }}
-            >
-              <Box p="md">
-                <Text size="sm" fw={600} lineClamp={2} style={{ wordBreak: 'break-word' }}>
+              {/* 中央: タイトル + メタデータ */}
+              <Box style={{ flex: 1, minWidth: 0 }}>
+                <Text size="sm" fw={isSelected ? 600 : 400} truncate style={{ lineHeight: 1.3 }}>
                   {session.title}
                 </Text>
-                <Group gap="xs" mt={4}>
-                  {getWorkspaceName(session.workspaceId) && (
+                <Group gap={4} mt={2}>
+                  {getWorkspaceName(session.workspaceId) && !filterByWorkspace && (
                     <>
-                      <Badge size="xs" variant="light" color="blue" style={{ textTransform: 'none' }}>
+                      <Text size="xs" c="dimmed" truncate style={{ maxWidth: 80 }}>
                         {getWorkspaceName(session.workspaceId)}
-                      </Badge>
-                      <Text size="xs" c="dimmed">
-                        •
                       </Text>
+                      <Text size="xs" c="dimmed">·</Text>
                     </>
                   )}
-                  <Text size="xs" c="dimmed">
+                  <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
                     {getMessageCount(session)} msgs
                   </Text>
-                  <Text size="xs" c="dimmed">
-                    •
-                  </Text>
-                  <Text size="xs" c="dimmed">
+                  <Text size="xs" c="dimmed">·</Text>
+                  <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
                     {formatDate(getLastActive(session))}
                   </Text>
                   {session.isArchived && (
                     <>
-                      <Text size="xs" c="dimmed">
-                        •
-                      </Text>
+                      <Text size="xs" c="dimmed">·</Text>
                       <Badge size="xs" variant="light" color="gray" style={{ textTransform: 'none' }}>
                         Archived
                       </Badge>
@@ -373,9 +242,99 @@ export function SessionList({
                   )}
                 </Group>
               </Box>
-            </UnstyledButton>
-          </Tooltip>
-        </>
+
+              {/* 右: コンテキストメニュー（ホバー時表示） */}
+              <Box
+                className="session-actions"
+                style={{ flexShrink: 0, display: 'flex', alignItems: 'center', paddingTop: 2 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Menu position="bottom-end" withinPortal>
+                  <Menu.Target>
+                    <ActionIcon
+                      size="xs"
+                      color="gray"
+                      variant="subtle"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <IconDotsVertical size={14} />
+                    </ActionIcon>
+                  </Menu.Target>
+
+                  <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+                    {/* Favorite toggle */}
+                    <Menu.Item
+                      leftSection={<IconStar size={14} />}
+                      onClick={() => onToggleFavorite?.(session.id)}
+                    >
+                      {session.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                    </Menu.Item>
+
+                    {/* UP/DOWN（Favoriteが2個以上ある場合のみ表示） */}
+                    {session.isFavorite && onMoveSortOrder && favoriteSessionsCount >= 2 && (
+                      <>
+                        <Menu.Item
+                          leftSection={<IconArrowUp size={14} />}
+                          onClick={() => onMoveSortOrder(session.id, 'up')}
+                        >
+                          Move Up
+                        </Menu.Item>
+                        <Menu.Item
+                          leftSection={<IconArrowDown size={14} />}
+                          onClick={() => onMoveSortOrder(session.id, 'down')}
+                        >
+                          Move Down
+                        </Menu.Item>
+                      </>
+                    )}
+
+                    <Menu.Divider />
+
+                    {/* Save to workspace files */}
+                    {onSaveToWorkspace && (
+                      <Menu.Item
+                        leftSection={<IconFileExport size={14} />}
+                        onClick={() => onSaveToWorkspace(session)}
+                      >
+                        Save to workspace files
+                      </Menu.Item>
+                    )}
+
+                    {/* Rename */}
+                    <Menu.Item
+                      leftSection={<IconPencil size={14} />}
+                      onClick={() => {
+                        setEditingSessionId(session.id);
+                        setEditingTitle(session.title);
+                      }}
+                    >
+                      Rename
+                    </Menu.Item>
+
+                    {/* Archive/Unarchive */}
+                    <Menu.Item
+                      leftSection={<IconArchive size={14} />}
+                      onClick={() => onToggleArchive?.(session.id)}
+                    >
+                      {session.isArchived ? 'Unarchive' : 'Archive'}
+                    </Menu.Item>
+
+                    <Menu.Divider />
+
+                    {/* Delete */}
+                    <Menu.Item
+                      leftSection={<IconTrash size={14} />}
+                      color="red"
+                      onClick={() => onSessionDelete?.(session.id)}
+                    >
+                      Delete
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
+              </Box>
+            </Group>
+          </UnstyledButton>
+        </Tooltip>
       )}
     </Box>
     );
@@ -421,15 +380,15 @@ export function SessionList({
       </Stack>
 
       {/* セッションリスト */}
-      <ScrollArea style={{ flex: 1 }} px="md" type="auto">
-        <Stack gap="md">
+      <ScrollArea style={{ flex: 1 }} px="xs" type="auto">
+        <Stack gap={2}>
           {/* Favoritesセクション */}
           {favoriteSessions.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb="xs" px="xs">
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={4} px="xs" style={{ letterSpacing: '0.05em' }}>
                 FAVORITES
               </Text>
-              <Stack gap={4}>
+              <Stack gap={1}>
                 {favoriteSessions.map(renderSession)}
               </Stack>
             </Box>
@@ -438,10 +397,10 @@ export function SessionList({
           {/* Recentセクション */}
           {recentSessions.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb="xs" px="xs">
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
                 RECENT
               </Text>
-              <Stack gap={4}>
+              <Stack gap={1}>
                 {recentSessions.map(renderSession)}
               </Stack>
             </Box>
@@ -450,10 +409,10 @@ export function SessionList({
           {/* Archivedセクション */}
           {showArchived && archivedSessions.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb="xs" px="xs">
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
                 ARCHIVED
               </Text>
-              <Stack gap={4}>
+              <Stack gap={1}>
                 {archivedSessions.map(renderSession)}
               </Stack>
             </Box>
@@ -474,7 +433,7 @@ export function SessionList({
       </ScrollArea>
 
       {/* フッター */}
-      <Box px="md" pb="md">
+      <Box px="sm" pb="xs">
         <Text size="xs" c="dimmed">
           {filterByWorkspace && currentWorkspaceId
             ? `${visibleSessions.length} / ${sessions.length} sessions (filtered)`
@@ -483,6 +442,20 @@ export function SessionList({
             : `${visibleSessions.length} / ${sessions.length} sessions (archived hidden)`}
         </Text>
       </Box>
+
+      {/* ホバー時アクション表示用CSS */}
+      <style>{`
+        .session-list-item .session-actions {
+          opacity: 0;
+          transition: opacity 0.15s ease;
+        }
+        .session-list-item:hover .session-actions {
+          opacity: 1;
+        }
+        .session-list-item:hover {
+          background-color: var(--mantine-color-gray-0);
+        }
+      `}</style>
     </Stack>
   );
 }

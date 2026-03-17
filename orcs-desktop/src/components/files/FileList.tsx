@@ -1,4 +1,4 @@
-import { Stack, ScrollArea, Group, Text, Box, ActionIcon, TextInput, Badge, Menu, UnstyledButton, Tooltip, Switch } from '@mantine/core';
+import { Stack, ScrollArea, Group, Text, Box, ActionIcon, TextInput, Menu, UnstyledButton, Tooltip } from '@mantine/core';
 import { IconMessage, IconMessages, IconExternalLink, IconTrash, IconPencil, IconMessageCircle, IconDotsVertical, IconMessagePlus, IconCopy, IconArchive, IconStar, IconArrowUp, IconArrowDown, IconFile, IconFileText, IconBrandJavascript, IconBrandTypescript, IconSettings, IconClipboard, IconFolderShare, IconChecklist, IconPaperclip, IconFolder } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { invoke } from '@tauri-apps/api/core';
@@ -19,14 +19,14 @@ interface FileListProps {
   onToggleDefaultAttachment?: (file: UploadedFile) => void;
   onMoveSortOrder?: (fileId: string, direction: 'up' | 'down') => void;
   onCopyToWorkspace?: (file: UploadedFile) => void;
+  showArchived?: boolean;
 }
 
-export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDeleteFile, onGoToSession, onNewSessionWithFile, onToggleArchive, onToggleFavorite, onToggleDefaultAttachment, onMoveSortOrder, onCopyToWorkspace }: FileListProps) {
+export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDeleteFile, onGoToSession, onNewSessionWithFile, onToggleArchive, onToggleFavorite, onToggleDefaultAttachment, onMoveSortOrder, onCopyToWorkspace, showArchived = false }: FileListProps) {
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   const [editingFileId, setEditingFileId] = useState<string | null>(null);
   const [editingFileName, setEditingFileName] = useState<string>('');
   const [filePreviewCache, setFilePreviewCache] = useState<Record<string, string>>({});
-  const [showArchived, setShowArchived] = useState<boolean>(false); // デフォルトOFF（非表示）
 
   const handleStartEdit = (file: UploadedFile, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -156,29 +156,29 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
     // 出所に基づくアイコン判定（優先）
     // Session保存: session_*.md
     if (file.name.startsWith('session_') && file.name.endsWith('.md')) {
-      return <IconMessages size={16} color="var(--mantine-color-blue-6)" />;
+      return <IconMessages size={14} color="var(--mantine-color-blue-6)" />;
     }
     // Task保存: task_*.md
     if (file.name.startsWith('task_') && file.name.endsWith('.md')) {
-      return <IconChecklist size={16} color="var(--mantine-color-violet-6)" />;
+      return <IconChecklist size={14} color="var(--mantine-color-violet-6)" />;
     }
     // Chat/Message保存: sessionIdがある場合（上記以外）
     if (file.sessionId) {
-      return <IconMessage size={16} color="var(--mantine-color-teal-6)" />;
+      return <IconMessage size={14} color="var(--mantine-color-teal-6)" />;
     }
 
     // 拡張子に基づくアイコン判定（フォールバック）
     const ext = file.name.split('.').pop()?.toLowerCase();
     switch (ext) {
-      case 'rs': return <IconFile size={16} color="orange" />;
+      case 'rs': return <IconFile size={14} color="orange" />;
       case 'ts':
-      case 'tsx': return <IconBrandTypescript size={16} color="blue" />;
+      case 'tsx': return <IconBrandTypescript size={14} color="blue" />;
       case 'js':
-      case 'jsx': return <IconBrandJavascript size={16} color="yellow" />;
-      case 'md': return <IconFileText size={16} color="gray" />;
-      case 'json': return <IconSettings size={16} color="gray" />;
-      case 'toml': return <IconClipboard size={16} color="gray" />;
-      default: return <IconFile size={16} color="gray" />;
+      case 'jsx': return <IconBrandJavascript size={14} color="yellow" />;
+      case 'md': return <IconFileText size={14} color="gray" />;
+      case 'json': return <IconSettings size={14} color="gray" />;
+      case 'toml': return <IconClipboard size={14} color="gray" />;
+      default: return <IconFile size={14} color="gray" />;
     }
   };
 
@@ -234,39 +234,28 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
   // Favoriteファイルの数を数える（UP/DOWNボタンの表示判定用）
   const favoriteFilesCount = favoriteFiles.length;
 
-  // ファイルレンダリング関数（SessionListパターン）
+  // ファイルレンダリング関数（ListItem型）
   const renderFile = (file: UploadedFile) => {
-    // 背景色の決定：選択中 > Archived > デフォルト
-    const getBackgroundColor = () => {
-      if (file.id === selectedFileId) return '#e7f5ff';
-      if (file.isArchived) return '#fafafa';
-      return 'white';
-    };
-
-    const getHeaderBackgroundColor = () => {
-      if (file.id === selectedFileId) return '#d0ebff';
-      if (file.isArchived) return '#f0f0f0';
-      return '#f8f9fa';
-    };
+    const isSelected = file.id === selectedFileId;
 
     return (
       <Box
         key={file.id}
+        className="file-list-item"
         style={{
-          borderRadius: '8px',
-          border: '1px solid var(--mantine-color-gray-3)',
-          backgroundColor: getBackgroundColor(),
-          transition: 'all 0.15s ease',
+          borderRadius: '4px',
+          backgroundColor: isSelected ? 'var(--mantine-color-blue-0)' : 'transparent',
+          transition: 'background-color 0.1s ease',
           cursor: 'pointer',
-          overflow: 'hidden',
-          opacity: file.isArchived ? 0.85 : 1,
+          opacity: file.isArchived ? 0.6 : 1,
+          borderLeft: isSelected ? '2px solid var(--mantine-color-blue-5)' : '2px solid transparent',
         }}
       >
       {editingFileId === file.id ? (
         // 編集モード
-        <Box p="md">
-          <Group gap="sm" wrap="nowrap">
-            <Box style={{ display: 'flex', alignItems: 'center' }}>{getFileIcon(file)}</Box>
+        <Box px="xs" py={4}>
+          <Group gap={6} wrap="nowrap">
+            <Box style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>{getFileIcon(file)}</Box>
             <Box style={{ flex: 1, minWidth: 0 }}>
               <TextInput
                 size="xs"
@@ -287,281 +276,229 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
           </Group>
         </Box>
       ) : (
-        <>
-          {/* TOPメニュー行（SessionListパターン） */}
-          <Group
-            gap="xs"
-            px="md"
-            py="xs"
-            justify="space-between"
-            style={{
-              backgroundColor: getHeaderBackgroundColor(),
-              borderBottom: '1px solid var(--mantine-color-gray-3)',
+        <Tooltip
+          label={filePreviewCache[file.id] || 'Hover to preview...'}
+          disabled={!file.mimeType.startsWith('text/')}
+          withArrow
+          position="right"
+          multiline
+          w={220}
+          openDelay={400}
+        >
+          <UnstyledButton
+            onClick={() => setSelectedFileId(file.id)}
+            onDoubleClick={(e) => handleStartEdit(file, e)}
+            onMouseEnter={() => {
+              void handleFileHover(file);
             }}
+            style={{ width: '100%', textAlign: 'left' }}
           >
-            {/* Left group: ファイルアイコン + Favorite */}
-            <Group gap="xs">
-              <Box style={{ display: 'flex', alignItems: 'center' }}>{getFileIcon(file)}</Box>
-
-              {/* Favoriteボタン */}
-              {onToggleFavorite && (
-                <Tooltip label={file.isFavorite ? "Remove from favorites" : "Add to favorites"} withArrow>
-                  <ActionIcon
-                    size="sm"
-                    color={file.isFavorite ? "yellow" : "gray"}
-                    variant="subtle"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleFavorite(file);
-                    }}
-                  >
-                    {file.isFavorite ? <IconStar size={16} fill="currentColor" /> : <IconStar size={16} />}
-                  </ActionIcon>
-                </Tooltip>
-              )}
-
-              {/* Default Attachmentボタン */}
-              {onToggleDefaultAttachment && (
-                <Tooltip label={file.isDefaultAttachment ? "Remove from auto-attach" : "Auto-attach to new sessions"} withArrow>
-                  <ActionIcon
-                    size="sm"
-                    color={file.isDefaultAttachment ? "blue" : "gray"}
-                    variant="subtle"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleDefaultAttachment(file);
-                    }}
-                  >
-                    {file.isDefaultAttachment ? <IconPaperclip size={16} style={{ transform: 'rotate(-45deg)' }} /> : <IconPaperclip size={16} />}
-                  </ActionIcon>
-                </Tooltip>
-              )}
-            </Group>
-
-            {/* コンテキストメニュー */}
-            <Menu position="bottom-end" withinPortal>
-              <Menu.Target>
-                <ActionIcon
-                  size="sm"
-                  color="gray"
-                  variant="subtle"
-                  onClick={(e) => e.stopPropagation()}
-                  style={{ flexShrink: 0 }}
-                >
-                  <IconDotsVertical size={16} />
-                </ActionIcon>
-              </Menu.Target>
-
-              <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-                {/* Go to conversation（sessionIdがある場合のみ） */}
-                {file.sessionId && (
-                  <>
-                    <Menu.Item
-                      leftSection={<IconMessageCircle size={14} />}
-                      color="violet"
-                      onClick={() => onGoToSession?.(file)}
-                    >
-                      Go to conversation
-                    </Menu.Item>
-                    <Menu.Divider />
-                  </>
+            <Group gap={6} px="xs" py={6} wrap="nowrap" align="flex-start">
+              {/* 左: ファイルアイコン + ステータスアイコン */}
+              <Box style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, paddingTop: 2 }}>
+                {getFileIcon(file)}
+                {file.isFavorite && (
+                  <IconStar size={12} fill="var(--mantine-color-yellow-5)" color="var(--mantine-color-yellow-5)" />
                 )}
-
-                {/* New chat with this file */}
-                <Menu.Item
-                  leftSection={<IconMessagePlus size={14} />}
-                  color="blue"
-                  onClick={() => onNewSessionWithFile?.(file)}
-                >
-                  New chat with this file
-                </Menu.Item>
-
-                {/* Attach to chat */}
-                <Menu.Item
-                  leftSection={<IconMessage size={14} />}
-                  onClick={() => onAttachToChat?.(file)}
-                >
-                  Attach to chat
-                </Menu.Item>
-
-                {/* Copy to clipboard */}
-                <Menu.Item
-                  leftSection={<IconCopy size={14} />}
-                  onClick={() => {
-                    void handleCopyToClipboard(file);
-                  }}
-                >
-                  Copy to clipboard
-                </Menu.Item>
-
-                {/* Open file */}
-                <Menu.Item
-                  leftSection={<IconExternalLink size={14} />}
-                  onClick={() => onOpenFile?.(file)}
-                >
-                  Open file
-                </Menu.Item>
-
-                {/* Reveal in Finder */}
-                <Menu.Item
-                  leftSection={<IconFolder size={14} />}
-                  onClick={() => {
-                    void revealItemInDir(file.path);
-                  }}
-                >
-                  Reveal in Finder
-                </Menu.Item>
-
-                {/* Rename */}
-                <Menu.Item
-                  leftSection={<IconPencil size={14} />}
-                  onClick={() => {
-                    setEditingFileId(file.id);
-                    setEditingFileName(file.name);
-                  }}
-                >
-                  Rename
-                </Menu.Item>
-
-                {/* Copy to another workspace */}
-                {onCopyToWorkspace && (
-                  <Menu.Item
-                    leftSection={<IconFolderShare size={14} />}
-                    onClick={() => onCopyToWorkspace(file)}
-                  >
-                    Copy to workspace...
-                  </Menu.Item>
+                {file.isDefaultAttachment && (
+                  <IconPaperclip size={12} color="var(--mantine-color-blue-5)" style={{ transform: 'rotate(-45deg)' }} />
                 )}
+              </Box>
 
-                {/* Move Up/Down (favoriteファイルが2つ以上ある場合のみ) */}
-                {file.isFavorite && onMoveSortOrder && favoriteFilesCount >= 2 && (
-                  <>
-                    <Menu.Item
-                      leftSection={<IconArrowUp size={14} />}
-                      onClick={() => onMoveSortOrder(file.id, 'up')}
+              {/* 中央: ファイル名 + メタデータ（1行） */}
+              <Box style={{ flex: 1, minWidth: 0 }}>
+                <Text size="sm" fw={isSelected ? 600 : 400} truncate style={{ lineHeight: 1.3 }}>
+                  {file.name}
+                </Text>
+                <Text size="xs" c="dimmed" truncate mt={1} style={{ whiteSpace: 'nowrap' }}>
+                  {[
+                    formatFileSize(file.size),
+                    formatRelativeTime(file.uploadedAt),
+                    file.isArchived ? 'Archived' : '',
+                  ].filter(Boolean).join(' · ')}
+                </Text>
+              </Box>
+
+              {/* 右: コンテキストメニュー（ホバー時表示） */}
+              <Box
+                className="file-actions"
+                style={{ flexShrink: 0, display: 'flex', alignItems: 'center', paddingTop: 2 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Menu position="bottom-end" withinPortal>
+                  <Menu.Target>
+                    <ActionIcon
+                      size="xs"
+                      color="gray"
+                      variant="subtle"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      Move Up
-                    </Menu.Item>
-                    <Menu.Item
-                      leftSection={<IconArrowDown size={14} />}
-                      onClick={() => onMoveSortOrder(file.id, 'down')}
-                    >
-                      Move Down
-                    </Menu.Item>
-                    <Menu.Divider />
-                  </>
-                )}
+                      <IconDotsVertical size={14} />
+                    </ActionIcon>
+                  </Menu.Target>
 
-                {/* Archive/Unarchive */}
-                <Menu.Item
-                  leftSection={<IconArchive size={14} />}
-                  onClick={() => onToggleArchive?.(file)}
-                >
-                  {file.isArchived ? 'Unarchive' : 'Archive'}
-                </Menu.Item>
-
-                <Menu.Divider />
-
-                {/* Delete */}
-                <Menu.Item
-                  leftSection={<IconTrash size={14} />}
-                  color="red"
-                  onClick={() => onDeleteFile?.(file)}
-                >
-                  Delete
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          </Group>
-
-          {/* コンテンツエリア */}
-          <Tooltip
-            label={filePreviewCache[file.id] || 'Hover to preview...'}
-            disabled={!file.mimeType.startsWith('text/')}
-            withArrow
-            position="right"
-            multiline
-            w={220}
-          >
-            <UnstyledButton
-              onClick={() => setSelectedFileId(file.id)}
-              onDoubleClick={(e) => handleStartEdit(file, e)}
-              onMouseEnter={() => {
-                void handleFileHover(file);
-              }}
-              style={{ width: '100%', textAlign: 'left' }}
-            >
-              <Box p="md">
-                <Box style={{ flex: 1, minWidth: 0 }}>
-                  {/* Primary: ファイル名 */}
-                  <Text size="sm" fw={600} truncate>
-                    {file.name}
-                  </Text>
-
-                  {/* Secondary: サイズ + タイプ + Badges */}
-                  <Group gap="xs" mt={4}>
-                    <Text size="xs" c="dimmed">
-                      {formatFileSize(file.size)}
-                    </Text>
-                    <Text size="xs" c="dimmed">•</Text>
-                    <Text size="xs" c="dimmed">
-                      {getFileTypeCategory(file.mimeType)}
-                    </Text>
+                  <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+                    {/* Go to conversation（sessionIdがある場合のみ） */}
                     {file.sessionId && (
                       <>
-                        <Text size="xs" c="dimmed">•</Text>
-                        <Badge size="xs" variant="light" color="violet" style={{ textTransform: 'none' }}>
-                          From chat
-                        </Badge>
+                        <Menu.Item
+                          leftSection={<IconMessageCircle size={14} />}
+                          color="violet"
+                          onClick={() => onGoToSession?.(file)}
+                        >
+                          Go to conversation
+                        </Menu.Item>
+                        <Menu.Divider />
                       </>
                     )}
-                    {file.isArchived && (
-                      <>
-                        <Text size="xs" c="dimmed">•</Text>
-                        <Badge size="xs" variant="light" color="gray" style={{ textTransform: 'none' }}>
-                          Archived
-                        </Badge>
-                      </>
-                    )}
-                  </Group>
 
-                  {/* Tertiary: 相対時間 */}
-                  <Text size="xs" c="dimmed" mt={2}>
-                    {formatRelativeTime(file.uploadedAt)}
-                  </Text>
-                </Box>
+                    {/* Favorite toggle */}
+                    {onToggleFavorite && (
+                      <Menu.Item
+                        leftSection={<IconStar size={14} />}
+                        onClick={() => onToggleFavorite(file)}
+                      >
+                        {file.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                      </Menu.Item>
+                    )}
+
+                    {/* Default Attachment toggle */}
+                    {onToggleDefaultAttachment && (
+                      <Menu.Item
+                        leftSection={<IconPaperclip size={14} />}
+                        onClick={() => onToggleDefaultAttachment(file)}
+                      >
+                        {file.isDefaultAttachment ? 'Remove from auto-attach' : 'Auto-attach to new sessions'}
+                      </Menu.Item>
+                    )}
+
+                    <Menu.Divider />
+
+                    {/* New chat with this file */}
+                    <Menu.Item
+                      leftSection={<IconMessagePlus size={14} />}
+                      color="blue"
+                      onClick={() => onNewSessionWithFile?.(file)}
+                    >
+                      New chat with this file
+                    </Menu.Item>
+
+                    {/* Attach to chat */}
+                    <Menu.Item
+                      leftSection={<IconMessage size={14} />}
+                      onClick={() => onAttachToChat?.(file)}
+                    >
+                      Attach to chat
+                    </Menu.Item>
+
+                    {/* Copy to clipboard */}
+                    <Menu.Item
+                      leftSection={<IconCopy size={14} />}
+                      onClick={() => {
+                        void handleCopyToClipboard(file);
+                      }}
+                    >
+                      Copy to clipboard
+                    </Menu.Item>
+
+                    {/* Open file */}
+                    <Menu.Item
+                      leftSection={<IconExternalLink size={14} />}
+                      onClick={() => onOpenFile?.(file)}
+                    >
+                      Open file
+                    </Menu.Item>
+
+                    {/* Reveal in Finder */}
+                    <Menu.Item
+                      leftSection={<IconFolder size={14} />}
+                      onClick={() => {
+                        void revealItemInDir(file.path);
+                      }}
+                    >
+                      Reveal in Finder
+                    </Menu.Item>
+
+                    {/* Rename */}
+                    <Menu.Item
+                      leftSection={<IconPencil size={14} />}
+                      onClick={() => {
+                        setEditingFileId(file.id);
+                        setEditingFileName(file.name);
+                      }}
+                    >
+                      Rename
+                    </Menu.Item>
+
+                    {/* Copy to another workspace */}
+                    {onCopyToWorkspace && (
+                      <Menu.Item
+                        leftSection={<IconFolderShare size={14} />}
+                        onClick={() => onCopyToWorkspace(file)}
+                      >
+                        Copy to workspace...
+                      </Menu.Item>
+                    )}
+
+                    {/* Move Up/Down (favoriteファイルが2つ以上ある場合のみ) */}
+                    {file.isFavorite && onMoveSortOrder && favoriteFilesCount >= 2 && (
+                      <>
+                        <Menu.Item
+                          leftSection={<IconArrowUp size={14} />}
+                          onClick={() => onMoveSortOrder(file.id, 'up')}
+                        >
+                          Move Up
+                        </Menu.Item>
+                        <Menu.Item
+                          leftSection={<IconArrowDown size={14} />}
+                          onClick={() => onMoveSortOrder(file.id, 'down')}
+                        >
+                          Move Down
+                        </Menu.Item>
+                      </>
+                    )}
+
+                    <Menu.Divider />
+
+                    {/* Archive/Unarchive */}
+                    <Menu.Item
+                      leftSection={<IconArchive size={14} />}
+                      onClick={() => onToggleArchive?.(file)}
+                    >
+                      {file.isArchived ? 'Unarchive' : 'Archive'}
+                    </Menu.Item>
+
+                    {/* Delete */}
+                    <Menu.Item
+                      leftSection={<IconTrash size={14} />}
+                      color="red"
+                      onClick={() => onDeleteFile?.(file)}
+                    >
+                      Delete
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
               </Box>
-            </UnstyledButton>
-          </Tooltip>
-        </>
+            </Group>
+          </UnstyledButton>
+        </Tooltip>
       )}
     </Box>
     );
   };
 
   return (
-    <Stack gap="md" h="100%">
-      {/* ヘッダー */}
-      <Group px="sm" justify="space-between">
-        <Text size="sm" fw={500}>Files ({visibleFiles.length})</Text>
-        <Switch
-          label="Show Archived"
-          size="xs"
-          checked={showArchived}
-          onChange={(e) => setShowArchived(e.currentTarget.checked)}
-        />
-      </Group>
-
+    <Stack gap="xs" h="100%">
       {/* ファイルリスト */}
-      <ScrollArea style={{ flex: 1 }} px="sm" type="auto">
-        <Stack gap="md">
+      <ScrollArea style={{ flex: 1 }} px="xs" type="auto">
+        <Stack gap={2}>
           {/* Favoritesセクション */}
           {favoriteFiles.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb="xs" px="xs">
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={4} px="xs" style={{ letterSpacing: '0.05em' }}>
                 FAVORITES
               </Text>
-              <Stack gap={4}>
+              <Stack gap={1}>
                 {favoriteFiles.map(renderFile)}
               </Stack>
             </Box>
@@ -570,10 +507,10 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
           {/* Default Attachmentsセクション */}
           {defaultAttachmentFiles.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb="xs" px="xs">
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
                 AUTO-ATTACH
               </Text>
-              <Stack gap={4}>
+              <Stack gap={1}>
                 {defaultAttachmentFiles.map(renderFile)}
               </Stack>
             </Box>
@@ -582,10 +519,10 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
           {/* Recentセクション */}
           {recentFiles.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb="xs" px="xs">
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
                 RECENT
               </Text>
-              <Stack gap={4}>
+              <Stack gap={1}>
                 {recentFiles.map(renderFile)}
               </Stack>
             </Box>
@@ -594,10 +531,10 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
           {/* Archivedセクション */}
           {showArchived && archivedFiles.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb="xs" px="xs">
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
                 ARCHIVED
               </Text>
-              <Stack gap={4}>
+              <Stack gap={1}>
                 {archivedFiles.map(renderFile)}
               </Stack>
             </Box>
@@ -615,26 +552,27 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
       </ScrollArea>
 
       {/* フッター */}
-      <Box px="md" pb="md">
+      <Box px="sm" pb="xs">
         <Text size="xs" c="dimmed">
           {files.length} items
         </Text>
       </Box>
+
+      {/* ホバー時アクション表示用CSS */}
+      <style>{`
+        .file-list-item .file-actions {
+          opacity: 0;
+          transition: opacity 0.15s ease;
+        }
+        .file-list-item:hover .file-actions {
+          opacity: 1;
+        }
+        .file-list-item:hover {
+          background-color: var(--mantine-color-gray-0);
+        }
+      `}</style>
     </Stack>
   );
-}
-
-// ファイルタイプカテゴリ取得（MIMEタイプから人間が読める形式に変換）
-function getFileTypeCategory(mimeType: string): string {
-  if (mimeType.startsWith('text/')) return 'Text';
-  if (mimeType.startsWith('image/')) return 'Image';
-  if (mimeType.startsWith('video/')) return 'Video';
-  if (mimeType.startsWith('audio/')) return 'Audio';
-  if (mimeType.includes('pdf')) return 'PDF';
-  if (mimeType.includes('json')) return 'JSON';
-  if (mimeType.includes('zip') || mimeType.includes('tar') || mimeType.includes('gz')) return 'Archive';
-  if (mimeType.includes('javascript') || mimeType.includes('typescript')) return 'Code';
-  return 'File';
 }
 
 // 相対時間フォーマット（SessionListのformatDateと同じロジック）

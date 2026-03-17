@@ -294,15 +294,26 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
             style={{ width: '100%', textAlign: 'left' }}
           >
             <Group gap={6} px="xs" py={6} wrap="nowrap" align="flex-start">
-              {/* 左: ファイルアイコン + ステータスアイコン */}
-              <Box style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, paddingTop: 2 }}>
+              {/* 左: Favoriteトグル + ファイルタイプアイコン */}
+              <ActionIcon
+                size={18}
+                variant="transparent"
+                color={file.isFavorite ? 'yellow' : 'gray'}
+                className={file.isFavorite ? '' : 'file-favorite-toggle'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite?.(file);
+                }}
+                style={{ flexShrink: 0 }}
+              >
+                <IconStar
+                  size={12}
+                  fill={file.isFavorite ? 'var(--mantine-color-yellow-5)' : 'none'}
+                  color={file.isFavorite ? 'var(--mantine-color-yellow-5)' : 'var(--mantine-color-gray-4)'}
+                />
+              </ActionIcon>
+              <Box style={{ flexShrink: 0, display: 'flex', alignItems: 'center', paddingTop: 2 }}>
                 {getFileIcon(file)}
-                {file.isFavorite && (
-                  <IconStar size={12} fill="var(--mantine-color-yellow-5)" color="var(--mantine-color-yellow-5)" />
-                )}
-                {file.isDefaultAttachment && (
-                  <IconPaperclip size={12} color="var(--mantine-color-blue-5)" style={{ transform: 'rotate(-45deg)' }} />
-                )}
               </Box>
 
               {/* 中央: ファイル名 + メタデータ（1行） */}
@@ -565,6 +576,16 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
           transition: opacity 0.15s ease;
         }
         .file-list-item:hover .file-actions {
+          opacity: 1;
+        }
+        .file-list-item .file-favorite-toggle {
+          opacity: 0;
+          transition: opacity 0.15s ease;
+        }
+        .file-list-item:hover .file-favorite-toggle {
+          opacity: 0.6;
+        }
+        .file-list-item .file-favorite-toggle:hover {
           opacity: 1;
         }
         .file-list-item:hover {

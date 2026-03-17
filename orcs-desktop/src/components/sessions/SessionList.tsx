@@ -204,12 +204,24 @@ export function SessionList({
             style={{ width: '100%', textAlign: 'left' }}
           >
             <Group gap={6} px="xs" py={6} wrap="nowrap" align="flex-start">
-              {/* 左: Favoriteアイコン or スペーサー */}
-              <Box style={{ flexShrink: 0, width: 16, display: 'flex', alignItems: 'center', paddingTop: 2 }}>
-                {session.isFavorite && (
-                  <IconStar size={14} fill="var(--mantine-color-yellow-5)" color="var(--mantine-color-yellow-5)" />
-                )}
-              </Box>
+              {/* 左: Favoriteトグルアイコン */}
+              <ActionIcon
+                size={20}
+                variant="transparent"
+                color={session.isFavorite ? 'yellow' : 'gray'}
+                className={session.isFavorite ? '' : 'session-favorite-toggle'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite?.(session.id);
+                }}
+                style={{ flexShrink: 0 }}
+              >
+                <IconStar
+                  size={14}
+                  fill={session.isFavorite ? 'var(--mantine-color-yellow-5)' : 'none'}
+                  color={session.isFavorite ? 'var(--mantine-color-yellow-5)' : 'var(--mantine-color-gray-4)'}
+                />
+              </ActionIcon>
 
               {/* 中央: タイトル + メタデータ */}
               <Box style={{ flex: 1, minWidth: 0 }}>
@@ -450,6 +462,16 @@ export function SessionList({
           transition: opacity 0.15s ease;
         }
         .session-list-item:hover .session-actions {
+          opacity: 1;
+        }
+        .session-list-item .session-favorite-toggle {
+          opacity: 0;
+          transition: opacity 0.15s ease;
+        }
+        .session-list-item:hover .session-favorite-toggle {
+          opacity: 0.6;
+        }
+        .session-list-item .session-favorite-toggle:hover {
           opacity: 1;
         }
         .session-list-item:hover {

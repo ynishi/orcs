@@ -203,7 +203,7 @@ export function SessionList({
             onMouseEnter={() => handleSessionHover(session)}
             style={{ width: '100%', textAlign: 'left' }}
           >
-            <Group gap={6} px="xs" py={6} wrap="nowrap" align="flex-start">
+            <Group gap={6} px={1} py={6} wrap="nowrap" align="flex-start">
               {/* 左: Favoriteトグルアイコン */}
               <ActionIcon
                 size={20}
@@ -397,7 +397,7 @@ export function SessionList({
           {/* Favoritesセクション */}
           {favoriteSessions.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb={4} mt={4} px="xs" style={{ letterSpacing: '0.05em' }}>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={4} px={4} style={{ letterSpacing: '0.05em' }}>
                 FAVORITES
               </Text>
               <Stack gap={1}>
@@ -409,7 +409,7 @@ export function SessionList({
           {/* Recentセクション */}
           {recentSessions.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px={4} style={{ letterSpacing: '0.05em' }}>
                 RECENT
               </Text>
               <Stack gap={1}>
@@ -421,7 +421,7 @@ export function SessionList({
           {/* Archivedセクション */}
           {showArchived && archivedSessions.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px={4} style={{ letterSpacing: '0.05em' }}>
                 ARCHIVED
               </Text>
               <Stack gap={1}>

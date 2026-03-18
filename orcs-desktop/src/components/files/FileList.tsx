@@ -293,7 +293,7 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
             }}
             style={{ width: '100%', textAlign: 'left' }}
           >
-            <Group gap={6} px="xs" py={6} wrap="nowrap" align="flex-start">
+            <Group gap={6} px={1} py={6} wrap="nowrap" align="flex-start">
               {/* 左: Favoriteトグル + ファイルタイプアイコン */}
               <ActionIcon
                 size={18}
@@ -506,7 +506,7 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
           {/* Favoritesセクション */}
           {favoriteFiles.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb={4} mt={4} px="xs" style={{ letterSpacing: '0.05em' }}>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={4} px={4} style={{ letterSpacing: '0.05em' }}>
                 FAVORITES
               </Text>
               <Stack gap={1}>
@@ -518,7 +518,7 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
           {/* Default Attachmentsセクション */}
           {defaultAttachmentFiles.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px={4} style={{ letterSpacing: '0.05em' }}>
                 AUTO-ATTACH
               </Text>
               <Stack gap={1}>
@@ -530,7 +530,7 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
           {/* Recentセクション */}
           {recentFiles.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px={4} style={{ letterSpacing: '0.05em' }}>
                 RECENT
               </Text>
               <Stack gap={1}>
@@ -542,7 +542,7 @@ export function FileList({ files, onAttachToChat, onOpenFile, onRenameFile, onDe
           {/* Archivedセクション */}
           {showArchived && archivedFiles.length > 0 && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px="xs" style={{ letterSpacing: '0.05em' }}>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px={4} style={{ letterSpacing: '0.05em' }}>
                 ARCHIVED
               </Text>
               <Stack gap={1}>

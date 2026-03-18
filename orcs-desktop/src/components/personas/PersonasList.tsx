@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Stack, ScrollArea, Group, Text, Box, Checkbox, ActionIcon, Tooltip, Badge, Modal, Button } from '@mantine/core';
-import { IconPlus, IconPencil, IconTrash, IconDeviceFloppy } from '@tabler/icons-react';
+import { Stack, ScrollArea, Group, Text, Box, Checkbox, ActionIcon, Tooltip, Badge, Modal, Button, Menu } from '@mantine/core';
+import { IconPlus, IconPencil, IconTrash, IconDeviceFloppy, IconDotsVertical } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
 import { PersonaConfig } from '../../types/agent';
 import { PersonaEditorModal } from './PersonaEditorModal';
@@ -197,148 +197,175 @@ export function PersonasList({
   const renderPersona = (persona: PersonaConfig) => {
     const isActive = activeIds.includes(persona.id);
 
+    const tooltipLines = [
+      persona.background && `Background: ${persona.background}`,
+      persona.communication_style && `Style: ${persona.communication_style}`,
+    ].filter(Boolean).join('\n');
+
     return (
-      <Group
+      <Tooltip
+        label={tooltipLines}
+        disabled={!tooltipLines}
+        withArrow
+        position="right"
+        multiline
+        w={280}
+        openDelay={400}
+      >
+      <Box
         key={persona.id}
-        gap="sm"
-        wrap="nowrap"
-        p="xs"
+        className="persona-list-item"
         style={{
-          borderRadius: '8px',
-          backgroundColor: isActive ? 'rgba(64, 192, 87, 0.1)' : 'transparent',
-          transition: 'background-color 0.15s ease',
+          borderRadius: '4px',
+          backgroundColor: isActive ? 'rgba(64, 192, 87, 0.08)' : 'transparent',
+          transition: 'background-color 0.1s ease',
+          cursor: 'pointer',
+          borderLeft: isActive ? '2px solid var(--mantine-color-green-5)' : '2px solid transparent',
         }}
       >
-        {/* チェックボックス */}
-        <Checkbox
-          checked={isActive}
-          onChange={(event) => handleToggleParticipant(persona.id, event.currentTarget.checked)}
-          size="sm"
-          color="green"
-        />
+        <Group gap={6} px={1} py={10} wrap="nowrap" align="flex-start">
+          {/* 左: チェックボックス */}
+          <Box style={{ flexShrink: 0, display: 'flex', alignItems: 'center', paddingTop: 2 }}>
+            <Checkbox
+              checked={isActive}
+              onChange={(event) => handleToggleParticipant(persona.id, event.currentTarget.checked)}
+              size="xs"
+              color="green"
+            />
+          </Box>
 
-        {/* ペルソナ情報 */}
-        <Box style={{ flex: 1, minWidth: 0 }}>
-          <Group gap="xs" mb={4}>
-            <Text size="sm" fw={600} truncate style={{ minWidth: '80px' }}>
-              {persona.icon}{persona.name}
+          {/* 中央: ペルソナ情報 */}
+          <Box style={{ flex: 1, minWidth: 0 }}>
+            <Group gap={4} wrap="nowrap">
+              <Text size="sm" fw={600} truncate style={{ lineHeight: 1.3 }}>
+                {persona.icon}{persona.name}
+              </Text>
+              {persona.source === 'Adhoc' && (
+                <Badge size="xs" color="orange" variant="filled" style={{ flexShrink: 0 }}>
+                  Adhoc
+                </Badge>
+              )}
+            </Group>
+            <Group gap={4} mt={2}>
+              <Badge size="xs" color={persona.backend === 'gemini_cli' ? 'violet' : 'gray'}>
+                {BACKEND_LABELS[persona.backend] || 'Claude CLI'}
+              </Badge>
+              {persona.model_name && (
+                <Badge size="xs" variant="outline" color="blue">
+                  {persona.model_name}
+                </Badge>
+              )}
+            </Group>
+            <Text size="xs" c="dimmed" truncate mt={2} style={{ lineHeight: 1.3 }}>
+              {persona.role}
             </Text>
-            {persona.source === 'Adhoc' && (
-              <Badge size="xs" color="orange" variant="filled">
-                🔶 Adhoc
-              </Badge>
-            )}
-            <Badge size="xs" color={persona.backend === 'gemini_cli' ? 'violet' : 'gray'}>
-              {BACKEND_LABELS[persona.backend] || 'Claude CLI'}
-            </Badge>
-            {persona.model_name && (
-              <Badge size="xs" variant="outline" color="blue">
-                {persona.model_name}
-              </Badge>
-            )}
-          </Group>
-          <Text size="xs" c="dimmed" truncate>
-            {persona.role}
-          </Text>
-          <Text size="xs" c="dimmed" truncate>
-            {persona.background}
-          </Text>
-        </Box>
+          </Box>
 
-        {/* アクションボタン */}
-        <Group gap={4}>
-          {persona.source === 'Adhoc' && (
-            <Tooltip label="Save as permanent persona" withArrow>
-              <ActionIcon
-                variant="filled"
-                color="green"
-                size="sm"
-                onClick={async () => {
-                  try {
-                    // Use personaStore to save adhoc persona
-                    await saveAdhocPersona(persona.id);
+          {/* 右: コンテキストメニュー（ホバー時表示） */}
+          <Box
+            className="persona-actions"
+            style={{ flexShrink: 0, display: 'flex', alignItems: 'center', paddingTop: 2 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <ActionIcon
+                  size="xs"
+                  color="gray"
+                  variant="subtle"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <IconDotsVertical size={14} />
+                </ActionIcon>
+              </Menu.Target>
 
-                    // Persist success message to session
-                    await invoke('append_system_messages', {
-                      messages: [{
-                        content: `💾 ${persona.name} saved as permanent persona`,
-                        messageType: 'info',
-                        severity: 'info',
-                      }]
-                    });
+              <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+                {/* Save as permanent (Adhocのみ) */}
+                {persona.source === 'Adhoc' && (
+                  <>
+                    <Menu.Item
+                      leftSection={<IconDeviceFloppy size={14} />}
+                      color="green"
+                      onClick={async () => {
+                        try {
+                          await saveAdhocPersona(persona.id);
+                          await invoke('append_system_messages', {
+                            messages: [{
+                              content: `💾 ${persona.name} saved as permanent persona`,
+                              messageType: 'info',
+                              severity: 'info',
+                            }]
+                          });
+                          if (onRefreshSessions) await onRefreshSessions();
+                        } catch (error) {
+                          console.error('Failed to save adhoc persona:', error);
+                          await invoke('append_system_messages', {
+                            messages: [{
+                              content: `❌ Failed to save persona: ${error}`,
+                              messageType: 'error',
+                              severity: 'error',
+                            }]
+                          });
+                        }
+                      }}
+                    >
+                      Save as permanent
+                    </Menu.Item>
+                    <Menu.Divider />
+                  </>
+                )}
 
-                    // personaStore automatically reloads personas after save
-                    if (onRefreshSessions) await onRefreshSessions();
-                  } catch (error) {
-                    console.error('Failed to save adhoc persona:', error);
+                {/* Edit */}
+                <Menu.Item
+                  leftSection={<IconPencil size={14} />}
+                  onClick={() => handleOpenModal(persona)}
+                >
+                  Edit
+                </Menu.Item>
 
-                    // Persist error message to session
-                    await invoke('append_system_messages', {
-                      messages: [{
-                        content: `❌ Failed to save persona: ${error}`,
-                        messageType: 'error',
-                        severity: 'error',
-                      }]
-                    });
-                  }
-                }}
-              >
-                <IconDeviceFloppy size={14} />
-              </ActionIcon>
-            </Tooltip>
-          )}
-          <Tooltip label="Edit" withArrow>
-            <ActionIcon
-              variant="subtle"
-              color="blue"
-              size="sm"
-              onClick={() => handleOpenModal(persona)}
-            >
-              <IconPencil size={14} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label="Delete" withArrow>
-            <ActionIcon
-              variant="subtle"
-              color="red"
-              size="sm"
-              onClick={() => handleRequestDelete(persona.id)}
-            >
-              <IconTrash size={14} />
-            </ActionIcon>
-          </Tooltip>
+                <Menu.Divider />
+
+                {/* Delete */}
+                <Menu.Item
+                  leftSection={<IconTrash size={14} />}
+                  color="red"
+                  onClick={() => handleRequestDelete(persona.id)}
+                >
+                  Delete
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Box>
         </Group>
-      </Group>
+      </Box>
+      </Tooltip>
     );
   };
 
   return (
-    <Stack gap="md" h="100%">
+    <Stack gap="xs" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {/* ヘッダー */}
-      <Stack gap="xs" px="md" pt="md">
+      <Stack gap="xs" px="sm">
         <Group justify="space-between">
-          <Group gap="xs">
-            <Text size="lg" fw={700}>
-              Personas
-            </Text>
-            <Tooltip label="Add persona" withArrow>
-              <ActionIcon variant="subtle" color="blue" onClick={() => handleOpenModal()}>
-                <IconPlus size={16} />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
-          <Text size="sm" c="dimmed">
-            {activeIds.length} participating
+          <Text size="sm" fw={600}>
+            Personas
           </Text>
+          <Tooltip label="Add persona" withArrow>
+            <ActionIcon color="blue" variant="subtle" onClick={() => handleOpenModal()} size="xs">
+              <IconPlus size={16} />
+            </ActionIcon>
+          </Tooltip>
         </Group>
       </Stack>
 
       {/* ペルソナリスト */}
-      <ScrollArea style={{ flex: 1 }} px="sm">
-        <Stack gap="md">
-          {/* ペルソナリスト */}
+      <ScrollArea style={{ flex: 1 }} px="xs" type="auto">
+        <Stack gap={2}>
           {personas.length > 0 && (
             <Box>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={4} px={4} style={{ letterSpacing: '0.05em' }}>
+                {activeIds.length > 0 ? `${activeIds.length} PARTICIPATING` : 'ALL PERSONAS'}
+              </Text>
               <Stack gap={4}>
                 {personas.map(renderPersona)}
               </Stack>
@@ -352,7 +379,7 @@ export function PersonasList({
                 No personas available
               </Text>
               <Text size="xs" c="dimmed" mt="xs">
-                Click the + button to create your first persona
+                Click + to create your first persona
               </Text>
             </Box>
           )}
@@ -360,11 +387,25 @@ export function PersonasList({
       </ScrollArea>
 
       {/* フッター */}
-      <Box px="md" pb="md">
+      <Box px="sm" pb="xs">
         <Text size="xs" c="dimmed">
-          {personaConfigs.length} total personas
+          {personas.length} personas
         </Text>
       </Box>
+
+      {/* ホバー時アクション表示用CSS */}
+      <style>{`
+        .persona-list-item .persona-actions {
+          opacity: 0;
+          transition: opacity 0.15s ease;
+        }
+        .persona-list-item:hover .persona-actions {
+          opacity: 1;
+        }
+        .persona-list-item:hover {
+          background-color: var(--mantine-color-gray-0);
+        }
+      `}</style>
 
       {/* モーダル */}
       <PersonaEditorModal

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Stack, ScrollArea, Group, Text, Box, ActionIcon, Tooltip, Badge, Modal, Textarea, Button, TextInput, Menu } from '@mantine/core';
-import { IconPlus, IconSearch, IconDotsVertical, IconStar, IconStarFilled, IconPencil, IconTrash, IconArrowUp, IconArrowDown, IconBrain } from '@tabler/icons-react';
+import { IconPlus, IconSearch, IconDotsVertical, IconStar, IconPencil, IconTrash, IconArrowUp, IconArrowDown, IconBrain } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
 import { SlashCommand, CommandType } from '../../types/slash_command';
 import { SlashCommandEditorModal } from './SlashCommandEditorModal';
@@ -258,117 +258,147 @@ export function SlashCommandList({ onMessage, onCommandsUpdated, onRunCommand }:
     const canMoveUp = showMoveButtons && favoriteIndex > 0;
     const canMoveDown = showMoveButtons && favoriteIndex < favoriteCommands.length - 1;
 
+    const tooltipLines = [
+      command.content && `Content: ${command.content.slice(0, 120)}${command.content.length > 120 ? '...' : ''}`,
+      command.argsDescription && `Args: ${command.argsDescription}`,
+      command.workingDir && `Dir: ${command.workingDir}`,
+    ].filter(Boolean).join('\n');
+
     return (
+      <Tooltip
+        label={tooltipLines}
+        disabled={!tooltipLines}
+        withArrow
+        position="right"
+        multiline
+        w={300}
+        openDelay={400}
+      >
       <Box
         key={command.name}
+        className="command-list-item"
         style={{
-          borderRadius: '8px',
-          border: '1px solid var(--mantine-color-gray-3)',
-          backgroundColor: command.isFavorite ? 'var(--mantine-color-yellow-0)' : 'transparent',
-          transition: 'all 0.15s ease',
+          borderRadius: '4px',
+          backgroundColor: 'transparent',
+          transition: 'background-color 0.1s ease',
           cursor: 'pointer',
-          overflow: 'hidden',
+          borderLeft: command.isFavorite ? '2px solid var(--mantine-color-yellow-5)' : '2px solid transparent',
         }}
         onClick={() => handleRunCommand(command)}
       >
-        {/* Header with actions */}
-        <Group
-          gap="xs"
-          px="sm"
-          py={4}
-          justify="flex-end"
-          style={{
-            backgroundColor: command.isFavorite
-              ? 'var(--mantine-color-yellow-1)'
-              : 'var(--mantine-color-gray-1)',
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Include in system prompt toggle */}
-          <Tooltip label={command.includeInSystemPrompt ? 'Exclude from system prompt' : 'Include in system prompt'} withArrow>
-            <ActionIcon
-              variant="subtle"
-              color={command.includeInSystemPrompt ? 'cyan' : 'gray'}
-              size="xs"
-              onClick={() => handleToggleIncludeInSystemPrompt(command)}
-              style={{ opacity: command.includeInSystemPrompt ? 1 : 0.4 }}
-            >
-              <IconBrain size={14} />
-            </ActionIcon>
-          </Tooltip>
+        <Group gap={6} px={1} py={10} wrap="nowrap" align="flex-start">
+          {/* 左: Favoriteトグル */}
+          <ActionIcon
+            size={20}
+            variant="transparent"
+            color={command.isFavorite ? 'yellow' : 'gray'}
+            className={command.isFavorite ? '' : 'command-favorite-toggle'}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleToggleFavorite(command);
+            }}
+            style={{ flexShrink: 0 }}
+          >
+            <IconStar
+              size={14}
+              fill={command.isFavorite ? 'var(--mantine-color-yellow-5)' : 'none'}
+              color={command.isFavorite ? 'var(--mantine-color-yellow-5)' : 'var(--mantine-color-gray-4)'}
+            />
+          </ActionIcon>
 
-          {/* Favorite toggle */}
-          <Tooltip label={command.isFavorite ? 'Remove from favorites' : 'Add to favorites'} withArrow>
-            <ActionIcon
-              variant="subtle"
-              color={command.isFavorite ? 'yellow' : 'gray'}
-              size="xs"
-              onClick={() => handleToggleFavorite(command)}
-            >
-              {command.isFavorite ? <IconStarFilled size={14} /> : <IconStar size={14} />}
-            </ActionIcon>
-          </Tooltip>
-
-          {/* Context menu */}
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <ActionIcon variant="subtle" color="gray" size="xs">
-                <IconDotsVertical size={14} />
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-              {command.isFavorite && favoriteCommands.length >= 2 && (
-                <>
-                  <Menu.Item
-                    leftSection={<IconArrowUp size={14} />}
-                    onClick={() => handleMoveFavorite(command, 'up')}
-                    disabled={!canMoveUp}
-                  >
-                    Move Up
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<IconArrowDown size={14} />}
-                    onClick={() => handleMoveFavorite(command, 'down')}
-                    disabled={!canMoveDown}
-                  >
-                    Move Down
-                  </Menu.Item>
-                  <Menu.Divider />
-                </>
+          {/* 中央: コマンド情報 */}
+          <Box style={{ flex: 1, minWidth: 0 }}>
+            <Group gap={4} wrap="nowrap">
+              <Text size="sm" fw={600} truncate style={{ lineHeight: 1.3 }}>
+                {command.icon} /{command.name}
+              </Text>
+              <Badge size="xs" color={COMMAND_TYPE_COLORS[command.type]} style={{ flexShrink: 0 }}>
+                {COMMAND_TYPE_LABELS[command.type]}
+              </Badge>
+              {command.includeInSystemPrompt && (
+                <Tooltip label="Included in system prompt" withArrow>
+                  <IconBrain size={12} color="var(--mantine-color-cyan-5)" style={{ flexShrink: 0 }} />
+                </Tooltip>
               )}
-              <Menu.Item
-                leftSection={<IconPencil size={14} />}
-                onClick={() => handleOpenModal(command)}
-              >
-                Edit
-              </Menu.Item>
-              <Menu.Item
-                leftSection={<IconTrash size={14} />}
-                color="red"
-                onClick={() => handleRequestDelete(command.name)}
-              >
-                Delete
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-        </Group>
-
-        {/* Content */}
-        <Box p="sm">
-          <Group gap="xs" mb={4} wrap="nowrap">
-            <Text size="lg">{command.icon}</Text>
-            <Text size="sm" fw={600} truncate style={{ flex: 1 }}>
-              /{command.name}
+            </Group>
+            <Text size="xs" c="dimmed" lineClamp={1} mt={2} style={{ lineHeight: 1.3 }}>
+              {command.description}
             </Text>
-            <Badge size="xs" color={COMMAND_TYPE_COLORS[command.type]}>
-              {COMMAND_TYPE_LABELS[command.type]}
-            </Badge>
-          </Group>
-          <Text size="xs" c="dimmed" lineClamp={2}>
-            {command.description}
-          </Text>
-        </Box>
+          </Box>
+
+          {/* 右: コンテキストメニュー（ホバー時表示） */}
+          <Box
+            className="command-actions"
+            style={{ flexShrink: 0, display: 'flex', alignItems: 'center', paddingTop: 2 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <ActionIcon
+                  size="xs"
+                  color="gray"
+                  variant="subtle"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <IconDotsVertical size={14} />
+                </ActionIcon>
+              </Menu.Target>
+
+              <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+                {/* Include in system prompt toggle */}
+                <Menu.Item
+                  leftSection={<IconBrain size={14} />}
+                  color={command.includeInSystemPrompt ? 'cyan' : undefined}
+                  onClick={() => handleToggleIncludeInSystemPrompt(command)}
+                >
+                  {command.includeInSystemPrompt ? 'Exclude from system prompt' : 'Include in system prompt'}
+                </Menu.Item>
+
+                {/* Move Up/Down (favoriteが2つ以上) */}
+                {command.isFavorite && favoriteCommands.length >= 2 && (
+                  <>
+                    <Menu.Divider />
+                    <Menu.Item
+                      leftSection={<IconArrowUp size={14} />}
+                      onClick={() => handleMoveFavorite(command, 'up')}
+                      disabled={!canMoveUp}
+                    >
+                      Move Up
+                    </Menu.Item>
+                    <Menu.Item
+                      leftSection={<IconArrowDown size={14} />}
+                      onClick={() => handleMoveFavorite(command, 'down')}
+                      disabled={!canMoveDown}
+                    >
+                      Move Down
+                    </Menu.Item>
+                  </>
+                )}
+
+                <Menu.Divider />
+
+                {/* Edit */}
+                <Menu.Item
+                  leftSection={<IconPencil size={14} />}
+                  onClick={() => handleOpenModal(command)}
+                >
+                  Edit
+                </Menu.Item>
+
+                {/* Delete */}
+                <Menu.Item
+                  leftSection={<IconTrash size={14} />}
+                  color="red"
+                  onClick={() => handleRequestDelete(command.name)}
+                >
+                  Delete
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Box>
+        </Group>
       </Box>
+      </Tooltip>
     );
   };
 
@@ -387,23 +417,18 @@ export function SlashCommandList({ onMessage, onCommandsUpdated, onRunCommand }:
   ];
 
   return (
-    <Stack gap="md" h="100%">
+    <Stack gap="xs" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {/* Header */}
-      <Stack gap="xs" px="md" pt="md">
+      <Stack gap="xs" px="sm">
         <Group justify="space-between">
-          <Group gap="xs">
-            <Text size="lg" fw={700}>
-              Slash Commands
-            </Text>
-            <Tooltip label="Add command" withArrow>
-              <ActionIcon variant="subtle" color="blue" onClick={() => handleOpenModal()}>
-                <IconPlus size={16} />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
-          <Text size="sm" c="dimmed">
-            {filteredCount} / {commands.length}
+          <Text size="sm" fw={600}>
+            Slash Commands
           </Text>
+          <Tooltip label="Add command" withArrow>
+            <ActionIcon color="blue" variant="subtle" onClick={() => handleOpenModal()} size="xs">
+              <IconPlus size={16} />
+            </ActionIcon>
+          </Tooltip>
         </Group>
 
         {/* Search input */}
@@ -433,15 +458,15 @@ export function SlashCommandList({ onMessage, onCommandsUpdated, onRunCommand }:
       </Stack>
 
       {/* Command list */}
-      <ScrollArea style={{ flex: 1 }} px="sm">
-        <Stack gap="md">
+      <ScrollArea style={{ flex: 1 }} px="xs" type="auto">
+        <Stack gap={2}>
           {/* Favorites section */}
           {favoriteCommands.length > 0 && filterType !== 'favorites' && (
             <Box>
-              <Text size="xs" fw={600} c="dimmed" mb="xs" tt="uppercase">
-                Favorites
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={4} px={4} style={{ letterSpacing: '0.05em' }}>
+                FAVORITES
               </Text>
-              <Stack gap="xs">
+              <Stack gap={4}>
                 {favoriteCommands.map((cmd) => renderCommand(cmd, true))}
               </Stack>
             </Box>
@@ -451,7 +476,7 @@ export function SlashCommandList({ onMessage, onCommandsUpdated, onRunCommand }:
           {filterType === 'favorites' ? (
             favoriteCommands.length > 0 ? (
               <Box>
-                <Stack gap="xs">
+                <Stack gap={4}>
                   {favoriteCommands.map((cmd) => renderCommand(cmd, true))}
                 </Stack>
               </Box>
@@ -459,12 +484,10 @@ export function SlashCommandList({ onMessage, onCommandsUpdated, onRunCommand }:
           ) : (
             regularCommands.length > 0 && (
               <Box>
-                {favoriteCommands.length > 0 && (
-                  <Text size="xs" fw={600} c="dimmed" mb="xs" tt="uppercase">
-                    Commands
-                  </Text>
-                )}
-                <Stack gap="xs">
+                <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px={4} style={{ letterSpacing: '0.05em' }}>
+                  COMMANDS
+                </Text>
+                <Stack gap={4}>
                   {regularCommands.map((cmd) => renderCommand(cmd, false))}
                 </Stack>
               </Box>
@@ -481,7 +504,7 @@ export function SlashCommandList({ onMessage, onCommandsUpdated, onRunCommand }:
               </Text>
               {commands.length === 0 && (
                 <Text size="xs" c="dimmed" mt="xs">
-                  Click the + button to create your first slash command
+                  Click + to create your first slash command
                 </Text>
               )}
             </Box>
@@ -490,11 +513,35 @@ export function SlashCommandList({ onMessage, onCommandsUpdated, onRunCommand }:
       </ScrollArea>
 
       {/* Footer */}
-      <Box px="md" pb="md">
+      <Box px="sm" pb="xs">
         <Text size="xs" c="dimmed">
-          Custom commands execute transparently in chat
+          {filteredCount} / {commands.length} commands
         </Text>
       </Box>
+
+      {/* ホバー時アクション表示用CSS */}
+      <style>{`
+        .command-list-item .command-actions {
+          opacity: 0;
+          transition: opacity 0.15s ease;
+        }
+        .command-list-item:hover .command-actions {
+          opacity: 1;
+        }
+        .command-list-item .command-favorite-toggle {
+          opacity: 0;
+          transition: opacity 0.15s ease;
+        }
+        .command-list-item:hover .command-favorite-toggle {
+          opacity: 0.6;
+        }
+        .command-list-item .command-favorite-toggle:hover {
+          opacity: 1;
+        }
+        .command-list-item:hover {
+          background-color: var(--mantine-color-gray-0);
+        }
+      `}</style>
 
       {/* Modal */}
       <SlashCommandEditorModal

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Stack, Button, Group, Text, ScrollArea, ActionIcon, Modal, TextInput, Select, MultiSelect, Tooltip, Badge, Box } from '@mantine/core';
-import { IconPlus, IconTrash, IconPencil } from '@tabler/icons-react';
+import { Stack, Button, Group, Text, ScrollArea, ActionIcon, Modal, TextInput, Select, MultiSelect, Tooltip, Badge, Box, Menu } from '@mantine/core';
+import { IconPlus, IconTrash, IconPencil, IconDotsVertical } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
 import { notifications } from '@mantine/notifications';
 import type { DialoguePreset } from '../../types/conversation';
@@ -163,30 +163,128 @@ export function DialoguePresetList({
 
   const isEditing = editingPresetId !== null;
 
+  const userPresets = presets.filter(p => p.source === 'user');
+  const systemPresets = presets.filter(p => p.source === 'system');
+
+  const renderPreset = (preset: DialoguePreset, isSystem: boolean) => {
+    const tooltipLines = [
+      preset.description,
+      `Strategy: ${EXECUTION_STRATEGIES.find(s => s.value === preset.executionStrategy)?.label || preset.executionStrategy}`,
+      `Mode: ${CONVERSATION_MODES.find(m => m.value === preset.conversationMode)?.label || preset.conversationMode}`,
+      preset.talkStyle && `Style: ${TALK_STYLES.find(s => s.value === preset.talkStyle)?.label || preset.talkStyle}`,
+      preset.defaultPersonaIds && preset.defaultPersonaIds.length > 0 &&
+        `Personas: ${preset.defaultPersonaIds.map(id => personas.find(p => p.id === id)?.name || id).join(', ')}`,
+    ].filter(Boolean).join('\n');
+
+    return (
+      <Tooltip
+        key={preset.id}
+        label={tooltipLines}
+        withArrow
+        position="right"
+        multiline
+        w={280}
+        openDelay={400}
+      >
+        <Box
+          className="preset-list-item"
+          style={{
+            borderRadius: '4px',
+            backgroundColor: 'transparent',
+            transition: 'background-color 0.1s ease',
+            cursor: isSystem ? 'default' : 'pointer',
+            borderLeft: '2px solid transparent',
+          }}
+          onClick={isSystem ? undefined : () => openEditModal(preset)}
+        >
+          <Group gap={6} px={1} py={10} wrap="nowrap" align="flex-start">
+            {/* 中央: プリセット情報 */}
+            <Box style={{ flex: 1, minWidth: 0 }}>
+              <Group gap={4} wrap="nowrap">
+                <Text size="sm" fw={600} truncate style={{ lineHeight: 1.3 }}>
+                  {preset.icon} {preset.name}
+                </Text>
+                {isSystem && (
+                  <Badge size="xs" variant="light" color="blue" style={{ flexShrink: 0 }}>
+                    System
+                  </Badge>
+                )}
+              </Group>
+              {preset.description && (
+                <Text size="xs" c="dimmed" lineClamp={1} mt={2} style={{ lineHeight: 1.3 }}>
+                  {preset.description}
+                </Text>
+              )}
+            </Box>
+
+            {/* 右: コンテキストメニュー（User presetのみ、ホバー時表示） */}
+            {!isSystem && (
+              <Box
+                className="preset-actions"
+                style={{ flexShrink: 0, display: 'flex', alignItems: 'center', paddingTop: 2 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Menu position="bottom-end" withinPortal>
+                  <Menu.Target>
+                    <ActionIcon
+                      size="xs"
+                      color="gray"
+                      variant="subtle"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <IconDotsVertical size={14} />
+                    </ActionIcon>
+                  </Menu.Target>
+
+                  <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+                    <Menu.Item
+                      leftSection={<IconPencil size={14} />}
+                      onClick={() => openEditModal(preset)}
+                    >
+                      Edit
+                    </Menu.Item>
+                    <Menu.Divider />
+                    <Menu.Item
+                      leftSection={<IconTrash size={14} />}
+                      color="red"
+                      onClick={() => handleDeletePreset(preset.id, preset.name)}
+                    >
+                      Delete
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
+              </Box>
+            )}
+          </Group>
+        </Box>
+      </Tooltip>
+    );
+  };
+
   return (
-    <Stack gap="md" style={{ height: '100%' }}>
-      <Group justify="space-between">
-        <Text size="lg" fw={700}>Dialogue Presets</Text>
-        <Tooltip label="Add preset" withArrow>
-          <ActionIcon variant="subtle" color="blue" onClick={openCreateModal}>
-            <IconPlus size={16} />
-          </ActionIcon>
-        </Tooltip>
-      </Group>
+    <Stack gap="xs" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      {/* ヘッダー */}
+      <Stack gap="xs" px="sm">
+        <Group justify="space-between">
+          <Text size="sm" fw={600}>Dialogue Presets</Text>
+          <Tooltip label="Add preset" withArrow>
+            <ActionIcon color="blue" variant="subtle" onClick={openCreateModal} size="xs">
+              <IconPlus size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      </Stack>
 
       {/* Current Session Settings */}
-      <Box p="sm" style={{ backgroundColor: 'var(--mantine-color-gray-0)', borderRadius: 8 }}>
-        <Text size="xs" fw={600} c="dimmed" mb="xs">
-          Current Session
-        </Text>
-        <Stack gap="xs">
-          {/* Talk Style Selection */}
-          <Box>
-            <Text size="xs" c="dimmed" mb={4}>
-              Talk Style
-            </Text>
+      <Box px="sm">
+        <Box p="xs" style={{ backgroundColor: 'var(--mantine-color-gray-0)', borderRadius: 4 }}>
+          <Text size="xs" fw={600} c="dimmed" mb={4}>
+            Current Session
+          </Text>
+          <Stack gap={4}>
             <Select
               size="xs"
+              label="Talk Style"
               data={[
                 { value: '', label: `${DEFAULT_STYLE_ICON} ${DEFAULT_STYLE_LABEL}` },
                 ...TALK_STYLES.map(style => ({
@@ -199,112 +297,96 @@ export function DialoguePresetList({
               placeholder={DEFAULT_STYLE_LABEL}
               clearable
               maxDropdownHeight={280}
+              styles={{ label: { fontSize: 11, color: 'var(--mantine-color-dimmed)' } }}
             />
-          </Box>
-
-          {/* Strategy Selection */}
-          <Box>
-            <Text size="xs" c="dimmed" mb={4}>
-              Execution Strategy
-            </Text>
             <Select
               size="xs"
+              label="Strategy"
               data={EXECUTION_STRATEGIES.map(strategy => ({
                 value: strategy.value,
                 label: `${strategy.icon} ${strategy.label}`,
               }))}
               value={executionStrategy || 'broadcast'}
               onChange={(value) => onStrategyChange?.(value || 'broadcast')}
-              placeholder="Select strategy"
               allowDeselect={false}
+              styles={{ label: { fontSize: 11, color: 'var(--mantine-color-dimmed)' } }}
             />
-          </Box>
-
-          {/* Conversation Mode Selection */}
-          <Box>
-            <Text size="xs" c="dimmed" mb={4}>
-              Conversation Mode
-            </Text>
             <Select
               size="xs"
+              label="Mode"
               data={CONVERSATION_MODES.map(mode => ({
                 value: mode.value,
                 label: `${mode.icon} ${mode.label}`,
               }))}
               value={conversationMode || 'normal'}
               onChange={(value) => onConversationModeChange?.(value || 'normal')}
-              placeholder="Select mode"
               allowDeselect={false}
+              styles={{ label: { fontSize: 11, color: 'var(--mantine-color-dimmed)' } }}
             />
-          </Box>
-        </Stack>
+          </Stack>
+        </Box>
       </Box>
 
-      <ScrollArea style={{ flex: 1 }}>
-        <Stack gap="xs">
+      {/* プリセットリスト */}
+      <ScrollArea style={{ flex: 1 }} px="xs" type="auto">
+        <Stack gap={2}>
           {/* User Presets */}
-          {presets.filter(p => p.source === 'user').length > 0 && (
-            <>
-              <Text size="sm" c="dimmed" fw={600}>User Presets</Text>
-              {presets.filter(p => p.source === 'user').map((preset) => (
-                <Group key={preset.id} gap="xs" p="xs" style={{
-                  borderRadius: 4,
-                  border: '1px solid #e0e0e0',
-                }}>
-                  {preset.icon && <Text size="lg">{preset.icon}</Text>}
-                  <Stack gap={0} style={{ flex: 1, cursor: 'pointer' }} onClick={() => openEditModal(preset)}>
-                    <Text size="sm" fw={600}>{preset.name}</Text>
-                    {preset.description && (
-                      <Text size="xs" c="dimmed">{preset.description}</Text>
-                    )}
-                  </Stack>
-                  <ActionIcon
-                    color="blue"
-                    variant="subtle"
-                    onClick={() => openEditModal(preset)}
-                  >
-                    <IconPencil size={16} />
-                  </ActionIcon>
-                  <ActionIcon
-                    color="red"
-                    variant="subtle"
-                    onClick={() => handleDeletePreset(preset.id, preset.name)}
-                  >
-                    <IconTrash size={16} />
-                  </ActionIcon>
-                </Group>
-              ))}
-            </>
+          {userPresets.length > 0 && (
+            <Box>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={4} px={4} style={{ letterSpacing: '0.05em' }}>
+                USER PRESETS
+              </Text>
+              <Stack gap={4}>
+                {userPresets.map((preset) => renderPreset(preset, false))}
+              </Stack>
+            </Box>
           )}
 
           {/* System Presets */}
-          <Text size="sm" c="dimmed" fw={600} mt={presets.filter(p => p.source === 'user').length > 0 ? "md" : undefined}>System Presets</Text>
-          {presets.filter(p => p.source === 'system').map((preset) => (
-            <Group key={preset.id} gap="xs" p="xs" style={{
-              borderRadius: 4,
-              border: '1px solid #e0e0e0',
-              backgroundColor: '#f8f9fa'
-            }}>
-              {preset.icon && <Text size="lg">{preset.icon}</Text>}
-              <Stack gap={0} style={{ flex: 1 }}>
-                <Group gap="xs">
-                  <Text size="sm" fw={600}>{preset.name}</Text>
-                  <Badge size="xs" variant="light" color="blue">System</Badge>
-                </Group>
-                {preset.description && (
-                  <Text size="xs" c="dimmed">{preset.description}</Text>
-                )}
+          {systemPresets.length > 0 && (
+            <Box>
+              <Text size="xs" fw={600} c="dimmed" mb={4} mt={8} px={4} style={{ letterSpacing: '0.05em' }}>
+                SYSTEM PRESETS
+              </Text>
+              <Stack gap={4}>
+                {systemPresets.map((preset) => renderPreset(preset, true))}
               </Stack>
-            </Group>
-          ))}
+            </Box>
+          )}
 
           {presets.length === 0 && !loading && (
-            <Text size="sm" c="dimmed" ta="center" mt="md">
-              No presets available
-            </Text>
+            <Box p="md" style={{ textAlign: 'center' }}>
+              <Text size="sm" c="dimmed">
+                No presets available
+              </Text>
+              <Text size="xs" c="dimmed" mt="xs">
+                Click + to create your first preset
+              </Text>
+            </Box>
           )}
         </Stack>
       </ScrollArea>
+
+      {/* フッター */}
+      <Box px="sm" pb="xs">
+        <Text size="xs" c="dimmed">
+          {presets.length} presets
+        </Text>
+      </Box>
+
+      {/* ホバー時アクション表示用CSS */}
+      <style>{`
+        .preset-list-item .preset-actions {
+          opacity: 0;
+          transition: opacity 0.15s ease;
+        }
+        .preset-list-item:hover .preset-actions {
+          opacity: 1;
+        }
+        .preset-list-item:hover {
+          background-color: var(--mantine-color-gray-0);
+        }
+      `}</style>
 
       <Modal
         opened={modalOpened}
